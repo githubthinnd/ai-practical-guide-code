@@ -2,7 +2,7 @@
 name = "aiguide"
 version = "0.1.0"
 description = "Mã đi kèm sách A Practical Guide to Artificial Intelligence"
-requires-python = ">=3.10"
+requires-python = ">=3.12"  # random.binomialvariate (aiguide/statistics.py)
 # Phụ thuộc theo chương được thêm khi viết chương và GHIM phiên bản. Cài: make venv.
 dependencies = []
 
