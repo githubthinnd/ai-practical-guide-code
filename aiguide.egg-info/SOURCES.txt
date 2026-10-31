@@ -1,0 +1,11 @@
+pyproject.toml
+aiguide/__init__.py
+aiguide/linear_models.py
+aiguide/linear_models_sklearn.py
+aiguide/numerics.py
+aiguide.egg-info/PKG-INFO
+aiguide.egg-info/SOURCES.txt
+aiguide.egg-info/dependency_links.txt
+aiguide.egg-info/requires.txt
+aiguide.egg-info/top_level.txt
+tests/test_numerics.py

@@ -1,0 +1,22 @@
+[project]
+name = "aiguide"
+version = "0.1.0"
+description = "Mã đi kèm sách A Practical Guide to Artificial Intelligence"
+requires-python = ">=3.10"
+# Phụ thuộc theo chương được thêm khi viết chương và GHIM phiên bản. Cài: make venv.
+dependencies = []
+
+[project.optional-dependencies]
+# Ghim chính xác phiên bản: con số in trong sách phụ thuộc vào phiên bản thư viện.
+ml = ["numpy==2.3.4", "scikit-learn==1.7.2"]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["aiguide"]
