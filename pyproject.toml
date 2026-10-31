@@ -9,6 +9,7 @@ dependencies = []
 [project.optional-dependencies]
 # Ghim chính xác phiên bản: con số in trong sách phụ thuộc vào phiên bản thư viện.
 ml = ["numpy==2.3.4", "scipy==1.18.1", "scikit-learn==1.7.2"]
+data = ["pandas==3.1.0"]
 dl = ["torch==2.15.0"]
 dev = ["pytest>=8"]
 
