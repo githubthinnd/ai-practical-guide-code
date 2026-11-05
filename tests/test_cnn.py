@@ -20,6 +20,8 @@ _CACHE = {}
 
 def cached(name):
     from aiguide import cnn as C
+    from aiguide.memo import memo_module
+    C = memo_module(C)                      # expensive experiments cached on disk, see aiguide/memo.py
     if name not in _CACHE:
         _CACHE[name] = getattr(C, name)()
     return _CACHE[name]

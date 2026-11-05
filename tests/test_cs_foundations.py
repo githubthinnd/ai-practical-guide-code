@@ -8,6 +8,9 @@ import unittest
 
 from aiguide import cs_foundations as C
 
+# Measures wall-clock time: tools/run_tests.py runs this module alone, never next to other tests.
+EXCLUSIVE = True
+
 try:
     import numpy  # noqa: F401
 except ImportError:                                   # pragma: no cover

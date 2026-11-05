@@ -2,10 +2,15 @@
 import math
 import unittest
 
+# Measures wall-clock time: tools/run_tests.py runs this module alone, never next to other tests.
+EXCLUSIVE = True
+
 try:
     import torch
     from torch import nn
     from aiguide import sequences as S
+    from aiguide.memo import memo_module
+    S = memo_module(S, skip=('sequential_timing',))   # expensive experiments cached on disk, see aiguide/memo.py
 except ImportError:                                  # pragma: no cover
     S = None
 

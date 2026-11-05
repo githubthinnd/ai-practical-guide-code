@@ -6,6 +6,8 @@ try:
     import numpy as np
     import torch  # noqa: F401
     from aiguide import retrieval as R
+    from aiguide.memo import memo_module
+    R = memo_module(R)   # expensive experiments cached on disk, see aiguide/memo.py
 except ImportError:                                  # pragma: no cover
     R = None
 

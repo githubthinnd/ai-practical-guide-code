@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 from aiguide import prompting as PR
+from aiguide.memo import memo_module
+PR = memo_module(PR)   # expensive experiments cached on disk, see aiguide/memo.py
 
 try:
     import torch  # noqa: F401

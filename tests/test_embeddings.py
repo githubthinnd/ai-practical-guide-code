@@ -12,6 +12,8 @@ try:
     import numpy as np
     import torch  # noqa: F401
     from aiguide import embeddings as E
+    from aiguide.memo import memo_module
+    E = memo_module(E)   # expensive experiments cached on disk, see aiguide/memo.py
 except ImportError:                                  # pragma: no cover
     E = None
 

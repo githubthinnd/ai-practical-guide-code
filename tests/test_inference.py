@@ -7,11 +7,17 @@ import re
 import unittest
 from pathlib import Path
 
+# Measures wall-clock time: tools/run_tests.py runs this module alone, never next to other tests.
+EXCLUSIVE = True
+
 try:
     import numpy as np
     import torch
     from aiguide import inference as INF
     from aiguide import pretraining as PT
+    from aiguide.memo import memo_module
+    INF = memo_module(INF, skip=("cache_timing", "matmul_throughput", "phase_timing"))   # see aiguide/memo.py
+    PT = memo_module(PT)
 except ImportError:                                  # pragma: no cover
     INF = None
 

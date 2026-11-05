@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 
 from aiguide import trees as tr
+from aiguide.memo import memo_module
+tr = memo_module(tr)   # expensive experiments cached on disk, see aiguide/memo.py
 
 # The ten customers of the hand-worked split example.
 Y10 = [0, 0, 0, 1, 0, 1, 1, 0, 1, 0]

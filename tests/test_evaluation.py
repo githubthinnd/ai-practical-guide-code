@@ -3,6 +3,8 @@ import math
 import unittest
 
 from aiguide import evaluation as ev
+from aiguide.memo import memo_module
+ev = memo_module(ev)   # expensive experiments cached on disk, see aiguide/memo.py
 
 # Regression example: five predictions.
 Y_REG = [10.0, 12.0, 8.0, 15.0, 5.0]

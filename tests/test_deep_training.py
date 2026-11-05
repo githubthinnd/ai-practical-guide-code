@@ -5,6 +5,8 @@ import unittest
 try:
     import torch
     from aiguide import deep_training as dt
+    from aiguide.memo import memo_module
+    dt = memo_module(dt)   # expensive experiments cached on disk, see aiguide/memo.py
 except ImportError:                          # torch is in the `dl` extra; run `make venv`
     torch = None
 

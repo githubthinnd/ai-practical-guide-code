@@ -9,6 +9,8 @@ from functools import lru_cache
 from pathlib import Path
 
 from aiguide import search as S
+from aiguide.memo import memo_module
+S = memo_module(S)   # expensive experiments cached on disk, see aiguide/memo.py
 
 CHAPTER = Path(__file__).resolve().parents[2] / "book/parts/classical-ai/search"
 _LAYERS = {}

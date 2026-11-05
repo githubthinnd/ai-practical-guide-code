@@ -10,6 +10,9 @@ from pathlib import Path
 from aiguide import datasets as ds
 from aiguide import scientific as sc
 
+# Measures wall-clock time: tools/run_tests.py runs this module alone, never next to other tests.
+EXCLUSIVE = True
+
 
 class TestReproducibility(unittest.TestCase):
     def test_fingerprint(self):

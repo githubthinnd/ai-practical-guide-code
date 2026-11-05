@@ -7,6 +7,8 @@ from pathlib import Path
 try:
     import numpy as np
     from aiguide import vector_search as V
+    from aiguide.memo import memo_module
+    V = memo_module(V)   # expensive experiments cached on disk, see aiguide/memo.py
 except ImportError:                                  # pragma: no cover
     V = None
 

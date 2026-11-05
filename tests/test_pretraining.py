@@ -8,6 +8,8 @@ try:
     import numpy as np
     import torch  # noqa: F401
     from aiguide import pretraining as PT
+    from aiguide.memo import memo_module
+    PT = memo_module(PT)   # expensive experiments cached on disk, see aiguide/memo.py
 except ImportError:                                  # pragma: no cover
     PT = None
 

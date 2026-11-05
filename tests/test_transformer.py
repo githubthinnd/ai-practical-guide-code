@@ -125,6 +125,8 @@ class TestMiniGPT(unittest.TestCase):
 
     def test_addition_demo(self):
         from aiguide import addition_gpt as demo
+        from aiguide.memo import memo_module
+        demo = memo_module(demo)
         self.assertAlmostEqual(math.log(13), 2.564949, places=6)
         self.assertAlmostEqual(demo.loss_floor(demo.split_problems(0)[0]), 0.678070, places=6)
         model, history, acc_train, acc_test = demo.train()
@@ -171,7 +173,8 @@ class TestChapterExtras(unittest.TestCase):
         except ImportError:
             self.skipTest("torch not installed; run `make venv`")
         from aiguide import addition_gpt as demo
-        model, _, _, _ = demo.train()
+        from aiguide.memo import memo_module
+        model, _, _, _ = memo_module(demo).train()
         got = {}
         for p in demo.split_problems(0)[1]:
             prompt = p.split("=")[0] + "="
