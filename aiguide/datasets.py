@@ -91,3 +91,52 @@ def p03_surfaces(n: int = 4000, seed: int = 2027, size: int = 32, defect_rate: f
         images[i] = np.clip(img, 0, 1)
     labels = (kinds > 0).astype(np.int64)
     return images, labels, masks, kinds
+
+
+def p02_demand(n_stores: int = 4, n_items: int = 8, days: int = 1096, seed: int = 2028):
+    """Project P02: daily unit sales of n_items products in n_stores stores, from 2023-01-01, from a known model.
+
+    For series s and day t the expected demand is
+        mu[s, t] = exp(level_s + growth_s * t / 365 + weekly_s[dow(t)] + yearly_s * sin(2 pi t / 365.25 + phase_s)
+                       + 0.8 * holiday[t] + 0.5 * promo[s, t]),
+    and sales are negative binomial with that mean and dispersion k = 5 (variance mu + mu^2 / k). The last item of every
+    store is slow-moving (level near log 0.5), so it has many zero-sales days. Promotions run on random weeks (about 10%
+    of days); holidays are fixed calendar days (a 5-day New Year block in late January or February, and 30/4, 1/5, 2/9).
+    Returns a dict of numpy arrays: sales (S, T) int, mean (S, T), promo (S, T) bool, holiday (T,) bool, dow (T,),
+    store (S,), item (S,), and the start date as a string.
+    """
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    S = n_stores * n_items
+    t = np.arange(days)
+    dow = (t + 6) % 7                                       # 2023-01-01 was a Sunday: 0 = Monday
+    start = np.datetime64("2023-01-01")
+    dates = start + t
+    md = np.array([str(d)[5:] for d in dates])
+    holiday = np.isin(md, ["04-30", "05-01", "09-02"])
+    for tet in ("2023-01-21", "2024-02-09", "2025-01-28"):  # lunar New Year blocks (5 days)
+        k = (np.datetime64(tet) - start).astype(int)
+        holiday[k:k + 5] = True
+    store = np.repeat(np.arange(n_stores), n_items)
+    item = np.tile(np.arange(n_items), n_stores)
+    level = rng.normal(np.log(20), 0.5, S)
+    level[item == n_items - 1] = np.log(0.5) + rng.normal(0, 0.2, n_stores)
+    growth = rng.normal(0.1, 0.1, S)
+    weekly = rng.normal(0, 0.15, (S, 7))
+    weekly[:, 5:] += 0.3                                     # weekends sell more
+    weekly -= weekly.mean(axis=1, keepdims=True)
+    yearly = rng.uniform(0.1, 0.4, S)
+    phase = rng.uniform(0, 2 * np.pi, S)
+    promo = np.zeros((S, days), bool)
+    for s in range(S):
+        for w in range(days // 7):
+            if rng.random() < 0.1:
+                promo[s, 7 * w:7 * w + 7] = True
+    log_mu = (level[:, None] + growth[:, None] * t / 365 + weekly[:, dow]
+              + yearly[:, None] * np.sin(2 * np.pi * t / 365.25 + phase[:, None])
+              + 0.8 * holiday[None] + 0.5 * promo)
+    mean = np.exp(log_mu)
+    k = 5.0
+    sales = rng.negative_binomial(k, k / (k + mean))
+    return {"sales": sales, "mean": mean, "promo": promo, "holiday": holiday, "dow": dow, "store": store, "item": item,
+            "start": "2023-01-01", "dispersion": k}
