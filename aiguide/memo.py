@@ -6,7 +6,8 @@ arguments and the same code loads the stored result instead of training again. T
 - the function's module and qualified name;
 - the pickled positional and keyword arguments (the full content of arrays and tensors, not a truncated repr);
 - the source of the function's module and of every aiguide module it imports, directly or not, and of this file;
-- the Python version, the version of every installed package, and the thread-count environment variables.
+- the Python version, the operating system and CPU architecture, the version of every installed package, and the
+  thread-count environment variables (floating-point results differ between platforms, see aiguide/refplatform.py).
 So editing a chapter's .tex file (which the test still checks in full) does not retrain anything, while any change to
 the code or the libraries recomputes. Set AIGUIDE_MEMO=off to recompute everything and refresh the cache
 (`make check-full` does). Functions that measure wall-clock time must be listed in `skip`: their results are not
@@ -18,6 +19,7 @@ import hashlib
 import inspect
 import os
 import pickle
+import platform
 import sys
 import time
 import types
@@ -62,7 +64,7 @@ def _env_key() -> str:
     from importlib import metadata
     pkgs = sorted(f"{d.metadata['Name']}=={d.version}" for d in metadata.distributions())
     threads = [os.environ.get(v, "") for v in THREAD_VARS]
-    return hashlib.sha256("\0".join([sys.version, *pkgs, *threads]).encode()).hexdigest()
+    return hashlib.sha256("\0".join([sys.version, platform.system(), platform.machine(), *pkgs, *threads]).encode()).hexdigest()
 
 
 def enabled() -> bool:
