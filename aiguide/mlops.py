@@ -225,6 +225,7 @@ def bug_experiment(seed: int = 0) -> dict:
                      "serve_true_auc": true_auc(s, p[te]),
                      "serve_profit": F.expected_profit(p[te], s > be, F.VALUE, F.COST, F.SAVE)}
     out["observed_rate"] = float(y[te].mean())
+    out["slice_rates"] = {k: float(y[te][m].mean()) for k, m in slices.items()}
     return out
 
 
@@ -379,3 +380,9 @@ def ct_points(policies=("static", "manual", "gated")) -> dict:
     r = ct_summary()
     return {pol: [(t, round(o - v)) for t, (o, v) in enumerate(zip(r["oracle"], r[pol]["monthly"]))]
             for pol in policies}
+
+
+def slice_sample_size(rate: float, gap: float, se: float = 3.0) -> float:
+    """Customers a slice needs so that a calibration gap of `gap` is `se` standard errors of the slice's churn rate:
+    se * sqrt(rate * (1 - rate) / n) <= gap  <=>  n >= se**2 * rate * (1 - rate) / gap**2."""
+    return se ** 2 * rate * (1 - rate) / gap ** 2

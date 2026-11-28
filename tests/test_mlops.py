@@ -117,8 +117,17 @@ class TestBugs(unittest.TestCase):
         self.assertAlmostEqual(r["calib"]["gaps"]["highlands"], 0.327, delta=HALF)
         self.assertAlmostEqual(r["region"]["gaps"]["highlands"], 0.022, delta=HALF)
         self.assertEqual(round(r["ref"]["serve_profit"]) - round(r["swap"]["serve_profit"]), 24308)
-        # sample size a slice needs to see a 0.06 gap at three standard errors, churn rate about 0.28
-        self.assertAlmostEqual(9 * 0.28 * 0.72 / 0.06 ** 2, 504, delta=0.51)
+        # sample size a slice needs to see a 0.06 gap at three standard errors, at the slice's own observed churn rate
+        rate = r["slice_rates"]["highlands"]
+        self.assertAlmostEqual(rate, 0.20, delta=0.005)                       # printed as about 0.20
+        self.assertAlmostEqual(3 * (rate * (1 - rate) / 152) ** 0.5, 0.097, delta=HALF)   # the threshold printed above
+        self.assertAlmostEqual(M.slice_sample_size(0.20, 0.06), 400, delta=1e-9)
+        self.assertAlmostEqual(9 * 0.20 * 0.80 / 0.06 ** 2, 400, delta=1e-9)
+        self.assertAlmostEqual(400 / 152, 2.6, delta=0.05)
+        for lang in ("vi", "en"):
+            text = (CHAPTER / f"{lang}.tex").read_text(encoding="utf-8")
+            self.assertIn("= 400$", text)
+            self.assertNotIn("504", text)
 
 
 @unittest.skipUnless(HAVE, "needs numpy and scikit-learn")
