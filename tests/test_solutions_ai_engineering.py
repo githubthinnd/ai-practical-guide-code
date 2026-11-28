@@ -1,0 +1,432 @@
+"""Appendix E, part "AI Engineering and MLOps": every number printed in the worked answers is recomputed (with the
+chapters' own functions where the exercise names them) and must appear in both language versions."""
+import math
+import pathlib
+import unittest
+
+DEPENDS = ["book/appendices/solutions/ai-engineering/vi.tex", "book/appendices/solutions/ai-engineering/en.tex"]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+TEXTS = [(ROOT / p).read_text(encoding="utf-8") for p in DEPENDS]
+
+try:
+    import numpy  # noqa: F401
+    import scipy  # noqa: F401
+    import torch  # noqa: F401
+    from aiguide import solutions_ai_engineering as S
+    HAVE = True
+except ImportError:  # pragma: no cover
+    HAVE = False
+
+
+class Printed(unittest.TestCase):
+    def shown(self, text):
+        for t, path in zip(TEXTS, DEPENDS):
+            self.assertIn(text, t, msg=f"{text!r} missing from {path}")
+
+    def num(self, value, printed, places=None):
+        """value rounds to the printed decimal string, and \\num{printed} appears in both files."""
+        if places is None:
+            places = len(printed.split(".")[1]) if "." in printed else 0
+        self.assertAlmostEqual(value, float(printed), delta=0.5 * 10 ** -places + 1e-12, msg=printed)
+        self.shown(f"\\num{{{printed}}}")
+
+    def plain(self, value, printed):
+        """value rounds to an integer printed as $printed$ (or inside a formula)."""
+        self.assertAlmostEqual(value, float(printed), delta=0.5 + 1e-12, msg=printed)
+        self.shown(printed)
+
+
+@unittest.skipUnless(HAVE, "needs numpy, scipy and torch")
+class TestAIEngineering(Printed):
+    def test_problem_framing(self):
+        r = S.problem_framing_c1()
+        self.num(r["p_star"], "0.3333")
+        self.assertAlmostEqual(r["per_contact"], 30)
+        self.shown("200 \\cdot 30")
+        self.num(r["profit"], "6000")
+        r = S.problem_framing_c2()
+        self.num(r["break_even"], "2000000")
+        (v1, a1, s1), (v5, a5, s5) = r["rows"]
+        for v, p in ((a1, "5000"), (s1, "9000"), (a5, "25000"), (s5, "13000"), (a5 - s5, "12000")):
+            self.assertEqual(round(v), int(p))
+        for p in ("5000", "9000", "25000", "13000", "12000"):
+            self.shown(f"\\num{{{p}}}")
+        r = S.problem_framing_c3()
+        self.assertEqual((r["e3"], r["e2"], r["e1"], r["base"]), (1200, 400, 230, 125))
+        self.assertAlmostEqual(r["upfront_max"], 105)
+        self.assertAlmostEqual(r["reach3"], 0.35)
+        self.assertAlmostEqual(r["in_stage_max"], 300)
+        self.shown("105/\\num{0.35} = 300")
+
+    def test_data_engineering(self):
+        r = S.data_engineering_c1()
+        self.assertEqual(r["row"], 1.2e9)
+        self.assertEqual(r["col"], 1.6e8)
+        self.num(r["part"], "2307692")
+        self.num(r["part"] / 1e6, "2.31")
+        self.assertAlmostEqual(r["row_over_part"], 520)
+        self.num(r["col_over_part"], "69.3")
+        r = S.data_engineering_c2()
+        self.assertEqual((r["emitted"], r["dropped"], r["watermark"]), ({}, 0, 30))
+        self.assertEqual(r["open"], {0: 4, 1: 2, 2: 1})
+        self.assertEqual(r["first_close_event_time"], 160)
+        r = S.data_engineering_c3()
+        self.num(r["equal"], "0.972")
+        self.num(r["mixed"], "0.792")
+        self.num(r["mixed_pairs"], "1.44")
+        self.num(r["mixed_triple"] / 2, "0.324")
+
+    def test_ml_system_design(self):
+        r = S.ml_system_design_c1()
+        self.num(r["chain"], "0.9969023")
+        self.num(r["chain"], "0.9969")
+        self.num(r["down"], "133.8")
+        self.num(r["store2"], "0.999996")
+        self.num(r["chain2"], "0.9988961")
+        self.num(r["chain2"], "0.9989")
+        self.num(r["down2"], "47.7")
+        r = S.ml_system_design_c2()
+        self.num(r["late"], "0.979382")
+        self.num(r["wait"], "0.940025")
+        self.num(r["six_hourly"], "0.9206")
+        self.num(100 * r["six_hourly"], "92.1")
+        self.num(100 * r["nightly"], "75.5")
+        self.num(100 * (r["six_hourly"] - r["nightly"]), "16.6")
+        self.num(100 * r["streaming"], "97.9")
+        r = S.ml_system_design_c3()
+        self.assertAlmostEqual(r[20.0]["mean_ms"], 50)
+        self.assertAlmostEqual(r[36.0]["mean_ms"], 250)
+        for lam, p in ((20.0, "149.8"), (36.0, "748.9")):
+            self.assertAlmostEqual(r[lam]["p95_ms"], r[lam]["p95_chapter_ms"], places=6)
+            self.num(r[lam]["p95_ms"], p)
+        self.assertAlmostEqual(r[36.0]["p95_ms"] / r[20.0]["p95_ms"], 5)
+        self.num(math.log(20), "2.996")
+        self.num(r["rate_gap"], "14.98")
+        self.num(r["lam_max"], "25.02")
+        self.num(r["lam_max"], "25.0")
+        self.assertAlmostEqual(r["p95_at_max_ms"], 200, places=6)
+        self.assertEqual(round(100 * r["lam_max"] / 40), 63)
+
+    def test_mlops(self):
+        r = S.mlops_c1()
+        self.assertEqual(r["parts"], {"data": 5, "model": 2, "infra": 3, "monitoring": 0})
+        self.assertEqual((r["total"], r["score"]), (10, 0))
+        r = S.mlops_c2()
+        self.num(r["step"], "117.6")
+        self.num(r["restart"], "151.4")
+        self.num(r["weighted"], "79.04")
+        self.num(r["all_pass"], "0.522006")
+        self.num(100 * r["all_pass"], "52.2")
+        r = S.mlops_c3()
+        self.assertEqual((r["serial"], r["critical"], r["old_critical"], len(r["rerun"])), (151, 121, 136, 10))
+
+    def test_deployment_serving(self):
+        r = S.deployment_serving_c1()
+        self.assertEqual((r["capacity"], r["backlog"], r["wait"], r["clear"]), (150, 3000, 20, 60))
+        r = S.deployment_serving_c2()
+        self.num(r["n"], "5100")
+        self.assertAlmostEqual(r["seconds"], 510)
+        self.num(r["minutes"], "8.5")
+        p0, p1 = 0.005, 0.01
+        pb = (p0 + p1) / 2
+        a, b = math.sqrt(2 * pb * (1 - pb)), math.sqrt(p0 * (1 - p0) + p1 * (1 - p1))
+        self.num(a, "0.122014")
+        self.num(b, "0.121963")
+        self.num((1.645 * a + 1.282 * b) / (p1 - p0), "71.414")
+        r = S.deployment_serving_c3()
+        self.num(r["minutes"], "20.16")
+        self.num(r["burn"], "5.6")
+        self.assertAlmostEqual(0.05 * 30 * 24 / 6, 6)
+
+    def test_monitoring(self):
+        r = S.monitoring_c1()
+        for v, p in zip(r["terms"], ("0.1374", "0.0112", "0.0091", "0.0705")):
+            self.num(v, p)
+        self.num(r["psi"], "0.2282")
+        self.num(r["null"], "0.03")
+        self.num(r["ratio"], "7.6")
+        self.num(r["psi_95"], "0.0781")
+        r = S.monitoring_c2()
+        self.num(r["error_rate"], "0.024")
+        self.num(r["burn"], "4.8")
+        self.num(r["spent"], "0.04")
+        self.assertEqual(round(30 / r["burn"]), 6)
+        r = S.monitoring_c3()
+        self.num(r["coef"], "0.068")
+        self.num(r["quality"], "0.8824")
+        self.num(r["quality"], "0.882")
+        self.assertAlmostEqual(r["check"], 0.60)
+
+    def test_genai_evaluation(self):
+        r = S.genai_evaluation_c1()
+        self.num(r["within"], "0.1475")
+        self.num(r["300x1"], "0.0250")
+        self.num(r["300x3"], "0.0172")
+        self.num(r["900x1"], "0.0144")
+        r = S.genai_evaluation_c2()
+        self.num(r["p_o"], "0.80")
+        self.num(r["r1"], "0.725")
+        self.num(r["r2"], "0.675")
+        self.num(r["p_e"], "0.57875")
+        self.num(r["p_e"], "0.579")
+        self.num(r["kappa"], "0.525")
+        self.assertAlmostEqual(r["kappa"], r["kappa_chapter"])
+        r = S.genai_evaluation_c3()
+        self.num(r["corrected"], "0.667")
+        self.num(r["gain"], "1.33")
+        self.assertAlmostEqual(r["weak_gain"], 10)
+        self.num(r["weak_at"], "0.5")
+        self.num(r["weak_minus"], "0.3")
+        self.num(r["weak_plus"], "0.7")
+
+    def test_model_optimization(self):
+        r = S.model_optimization_c1()
+        q8, q4 = r[8], r[4]
+        self.assertEqual(q8["q"], [85, -28, 7, -127])
+        self.assertEqual(q4["q"], [5, -2, 0, -7])
+        self.num(q8["scale"], "0.0070866")
+        self.num(q4["scale"], "0.128571")
+        for v, p in zip(q8["ratio"][:3], ("84.667", "-28.222", "7.056")):
+            self.num(v, p)
+        for v, p in zip(q4["ratio"][:3], ("4.667", "-1.556", "0.389")):
+            self.num(v, p)
+        for v, p in zip(q8["hat"][:3], ("0.602362", "-0.198425", "0.049606")):
+            self.num(v, p)
+        for v, p in zip(q4["hat"][:2], ("0.642857", "-0.257143")):
+            self.num(v, p)
+        for v, p in zip(q8["err"][:3], ("0.002362", "0.001575", "0.000394")):
+            self.num(v, p)
+        for v, p in zip(q4["err"][:3], ("0.042857", "0.057143", "0.05")):
+            self.num(v, p)
+        self.num(q8["max_err"], "0.002362")
+        self.num(q8["half"], "0.003543")
+        self.num(q4["max_err"], "0.057143")
+        self.num(q4["half"], "0.064286")
+        self.assertLess(q8["max_err"], q8["half"])
+        self.assertLess(q4["max_err"], q4["half"])
+        r = S.model_optimization_c2()
+        self.assertAlmostEqual(r["float16"]["gb"], 26)
+        self.assertAlmostEqual(r["float16"]["ms"], 13)
+        self.num(r["int8"]["bytes_per"], "1.03125")
+        self.num(r["int4"]["bytes_per"], "0.53125")
+        self.num(r["int8"]["gb"], "13.41")
+        self.num(r["int4"]["gb"], "6.91")
+        self.num(r["int8"]["ms"], "6.70")
+        self.num(r["int4"]["ms"], "3.45")
+        self.num(2 / 64, "0.03125")
+        self.assertTrue(all(v["fits"] for v in r.values()))
+        self.assertAlmostEqual(80 - r["float16"]["gb"], 54)
+        r = S.model_optimization_c3()
+        for v, p in zip(r["t1"], ("0.9094", "0.0453", "0.0453")):
+            self.num(v, p)
+        for v, p in zip(r["t4"], ("0.5142", "0.2429", "0.2429")):
+            self.num(v, p)
+        self.num(r["den1"], "22.0855")
+        self.num(r["den4"], "4.1170")
+        self.num(r["h1"], "0.367")
+        self.num(r["h4"], "1.029")
+        self.num(r["h_max"], "1.099")
+
+
+@unittest.skipUnless(HAVE, "needs numpy, scipy and torch")
+class TestAIEngineeringAdvanced(Printed):
+    """[N] exercises: numbers printed in the proofs, and numerical checks of the propositions proved."""
+
+    def test_problem_framing_n(self):
+        r = S.problem_framing_n2()
+        self.num(r["index"][0], "166.7")
+        self.assertAlmostEqual(r["index"][1], 400)
+        self.assertAlmostEqual(r["index"][2], 1500)
+        self.assertEqual(r["index"], sorted(r["index"]))
+        expect = {(0, 1, 2): 125, (1, 0, 2): 90, (0, 2, 1): 48, (1, 2, 0): 50, (2, 0, 1): -32, (2, 1, 0): -60}
+        for perm, v in expect.items():
+            self.assertAlmostEqual(r["orders"][perm], v)
+        self.assertEqual(max(r["orders"], key=r["orders"].get), (0, 1, 2))
+        self.assertAlmostEqual(125 - 90, 35)
+        self.assertAlmostEqual(125 - 48, 77)
+        for p in ("(1, 2, 3)&: 125", "(2, 1, 3)&: 90", "(1, 3, 2)&: 48", "(2, 3, 1)&: 50", "(3, 1, 2)&: -32", "(3, 2, 1)&: -60"):
+            self.shown(p)
+        # pairwise criterion against brute force on random pairs
+        import random
+        rng = random.Random(0)
+        for _ in range(500):
+            (c1, p1), (c2, p2) = [(rng.uniform(1, 100), rng.uniform(0, 0.95)) for _ in range(2)]
+            e12 = -c1 + p1 * (-c2 + p2 * 1000)
+            e21 = -c2 + p2 * (-c1 + p1 * 1000)
+            self.assertEqual(e12 > e21, c1 / (1 - p1) < c2 / (1 - p2))
+        r = S.problem_framing_n3()
+        self.num(r["exponent"], "1.282")
+        self.num(r["factor"], "2.43")
+        self.num(r["n_half"], "1469")
+        a, b = 3.0, 0.78
+        n = (a / 0.01) ** (1 / b)
+        self.assertAlmostEqual(a * n ** (-b), 0.01)
+
+    def test_data_engineering_n(self):
+        r = S.data_engineering_n1()
+        self.num(r["majority"], "0.898")
+        self.assertAlmostEqual(r["o1"], 19)
+        self.assertAlmostEqual(r["o23"], 6)
+        self.shown("o_2 o_3 = 4 \\cdot \\num{1.5} = 6")
+        import random
+        rng = random.Random(0)
+        for _ in range(2000):
+            p = rng.uniform(0.5001, 0.9999)
+            self.assertGreater(S.majority3(p, p, p), p)
+            self.assertAlmostEqual(S.majority3(p, p, p) - p, p * (1 - p) * (2 * p - 1))
+            t = sorted((rng.uniform(0.5001, 0.9999) for _ in range(3)), reverse=True)
+            o = [x / (1 - x) for x in t]
+            self.assertEqual(S.majority3(*t) < t[0], o[1] * o[2] < o[0])
+        r = S.data_engineering_n2()
+        self.num(r["p_chunk"], "0.0952")
+        self.num(r["expected"], "376103")
+        self.assertEqual(round(376600 - r["expected"], -2), 500)
+        r = S.data_engineering_n3()
+        self.num(r["bound"], "4.3e-54", places=55)
+        self.assertLess(r["pairs_bound"], r["bound"])
+        self.assertAlmostEqual(r["two257"] / 1e77, 2.32, places=2)
+        self.shown("\\num{2.32e77}")
+
+    def test_ml_system_design_n(self):
+        r = S.ml_system_design_n1()
+        six, night = r[(6, 1)], r[(24, 2)]
+        self.num(six["exact"], "0.9206")
+        self.num(six["approx"], "0.9200")
+        self.num(six["ratio"], "1.00065")
+        self.num(night["exact"], "0.7548")
+        self.num(night["approx"], "0.7470")
+        self.num(night["ratio"], "1.0104")
+        for v in r.values():
+            self.assertAlmostEqual(v["ratio"], v["series"], places=4)
+            self.assertGreater(v["ratio"], 1)
+        from aiguide.system_design import in_time
+        vals = [in_time(T, 1, 48) for T in (0.5, 1, 2, 6, 12, 24, 48)]
+        self.assertTrue(all(a > b for a, b in zip(vals, vals[1:])))
+        r = S.ml_system_design_n2()
+        t, mc, closed = r["rows"][1]
+        self.assertEqual(t, 0.05)
+        self.num(closed, "0.6004")
+        self.num(mc, "0.5995")
+        for _, mc, closed in r["rows"]:
+            self.assertAlmostEqual(mc, closed, delta=0.003)
+        for got, want in r["c1"]:
+            self.assertAlmostEqual(got, want)
+        self.shown("\\num{400000}")
+
+    def test_mlops_n(self):
+        r = S.mlops_n1()
+        self.assertGreater(r["min_gap"], -1e-9)
+        from aiguide.mlops import expected_time
+        self.num(expected_time([20, 30, 60], 0.1, True), "122.2")
+        self.num(expected_time([20, 30, 60], 0.1, False), "131.1")
+        r = S.mlops_n2()
+        rows = {k: (e, a) for k, e, a in r["rows"]}
+        means = [e for _, e, _ in r["rows"]]
+        self.assertTrue(all(a < b for a, b in zip(means, means[1:])))
+        self.assertTrue(all(e < a for e, a in rows.values()))
+        self.num(rows[10][0], "1.539")
+        self.num(rows[50][0], "2.249")
+        self.num(rows[10][1], "2.146")
+        self.num(rows[50][1], "2.797")
+        self.assertEqual(r["n1"], 92)
+        self.num(r["se"], "0.033")
+        self.num(r["iid_inflation_50"], "0.073")
+        self.assertAlmostEqual(0.698 - 0.694, 0.004)
+        r = S.mlops_n3()
+        self.assertEqual(r["auc"], r["auc_cubed"])
+        self.assertAlmostEqual(r["auc"], r["auc_bal"], places=4)
+        self.num(r["shift"], "1.177")
+        self.num(r["log_ratio"], "1.176")
+        self.assertLess(r["slope_gap"], 0.004)
+        self.shown("\\num{0.004}")
+        self.num(r["chapter_odds"], "4.49")
+        self.num(r["chapter_shift"], "1.50")
+        self.shown("\\num{20000}")
+
+    def test_deployment_serving_n(self):
+        r = S.deployment_serving_n1()
+        self.num(r[100]["fixed"], "0.889")
+        self.num(r[300]["fixed"], "3.43")
+        self.assertAlmostEqual(r[600]["fixed"], 12)
+        self.assertEqual([r[l]["smallest"] for l in (100, 300, 600)], [1, 4, 13])
+        a, beta = 0.008, 0.001
+        for lam in (100, 300, 600):
+            b = r[lam]["smallest"]
+            self.assertGreater(b / (a + beta * b), lam)
+            self.assertLessEqual((b - 1) / (a + beta * (b - 1)), lam + 1e-9)
+        self.assertAlmostEqual(12 / (a + beta * 12), 600)
+        r = S.deployment_serving_n2()
+        for f, looks, share in ((0.01, 43, "30.3"), (0.05, 9, "17.3"), (0.20, 3, "8.9")):
+            self.assertEqual(r[f]["looks"], looks)
+            self.num(100 * r[f]["false_rollback"], share)
+        self.assertAlmostEqual(0.5 * 100 * 60, 3000)
+        self.assertAlmostEqual(2530 * 0.01, 25.3)
+        r = S.deployment_serving_n3()
+        self.assertAlmostEqual(r["ideal"], 0.9)
+        self.assertAlmostEqual(r["refined"], 0.96)
+        self.assertAlmostEqual(r["closed_requests"], 500)
+        self.num(100 * r["closed_share"], "0.2")
+        self.shown("= 1 + \\num{0.01} - \\num{0.05} = \\num{0.96}")
+
+    def test_monitoring_n(self):
+        r = S.monitoring_n1()
+        self.num(r["mean"], "0.0107")
+        self.num(r["formula"], "0.0108")
+        self.num(r["above95"], "0.0515")
+        self.num(r["chi2_95"], "16.92")
+        r = S.monitoring_n2()
+        self.num(r["tau2"], "1.2025")
+        self.num(r["zq"], "1.2816")
+        self.num(r["m_raw"], "1298.6")
+        self.assertEqual(r["m"], 1299)
+        self.shown("\\num{1299}")
+        self.assertGreaterEqual(r["power_m"], 0.9)
+        self.assertLess(r["power_m_minus"], 0.9)
+        self.num(r["exact_m"], "0.9004")
+        self.assertEqual(r["m_simple"], 1240)
+        self.shown("\\num{1240}")
+        self.num(r["exact_simple"], "0.877")
+
+    def test_genai_evaluation_n(self):
+        r = S.genai_evaluation_n1()
+        self.num(r["p"], "0.80425")
+        self.num(r["D"], "0.55")
+        self.assertAlmostEqual(r["t1"] * 1e4, 1.574, delta=0.0005)
+        self.assertAlmostEqual(r["t2"] * 1e4, 1.746, delta=0.0005)
+        self.assertAlmostEqual(r["t3"] * 1e4, 3.180, delta=0.0005)
+        for p in ("1.574e-4", "1.746e-4", "3.180e-4"):
+            self.shown(f"\\num{{{p}}}")
+        self.num(r["se_total"], "0.0464")
+        self.num(r["se_eval"], "0.0228")
+        self.num(100 * r["coverage"], "66.5")
+        self.assertEqual(round(100 * (r["t2"] + r["t3"]) / (r["t1"] + r["t2"] + r["t3"])), 76)
+        self.shown("$76\\%$")
+        r = S.genai_evaluation_n2()
+        self.num(r["conflict"], "0.300")
+        self.num(r["redrawn"], "0.545")
+        self.assertAlmostEqual(r["corrected"], 0.5, delta=0.01)
+
+    def test_model_optimization_n(self):
+        r = S.model_optimization_n1()
+        for s, p in ((1.0, "1.000"), (2.0, "0.991"), (4.0, "0.648"), (8.0, "0.187")):
+            self.num(r[s]["ratio"], p)
+            self.assertLessEqual(r[s]["mse"], 1.0)
+        self.num(math.sqrt(12), "3.46")
+        r = S.model_optimization_n2()
+        printed = {1.0: ("-0.283", "0.163", "0.120"), 2.0: ("-0.326", "0.104", "0.221"), 10.0: ("-0.337", "0.022", "0.315")}
+        for T, ps in printed.items():
+            for a, c, p in zip(r[T]["autograd"], r[T]["closed"], ps):
+                self.assertAlmostEqual(a, c, places=12)
+                self.num(a, p)
+        for v, p in zip(r["limit"], ("-0.333", "0", "0.333")):
+            self.assertAlmostEqual(v, float(p), delta=0.0005)
+        r = S.model_optimization_n3()
+        for h, s_ in zip(r["hard"], r["soft"]):
+            self.assertAlmostEqual(h, s_, delta=0.003)
+        self.num(r["noise"], "0.54")
+        self.assertEqual(r["tokens"], 1024000)
+        self.shown("2000 \\cdot 8 \\cdot 64 = \\num{1024000}")
+
+
+if __name__ == "__main__":
+    unittest.main()
