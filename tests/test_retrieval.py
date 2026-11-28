@@ -1,6 +1,7 @@
 """Reproduce every number printed in the chapter "Information Retrieval" (torch 2.15.0, CPU, one thread)."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import numpy as np
@@ -150,6 +151,7 @@ class TestExperiments(unittest.TestCase):
             cls.main = R.main_comparison()
         return cls.main
 
+    @reference_numbers
     def test_main_table(self):
         m = self.results()["metrics"]
         expected = {  # nDCG@10 semantic, identifier, all; recall@10 all; MRR all
@@ -164,6 +166,7 @@ class TestExperiments(unittest.TestCase):
             for g, w in zip(got, want):
                 self.assertAlmostEqual(g, w, delta=5e-4, msg=name)
 
+    @reference_numbers
     def test_paired_tests(self):
         r = self.results()
         pq = {k: R.per_query_ndcg(v, r["queries"]) for k, v in r["runs"].items()}
@@ -186,6 +189,7 @@ class TestExperiments(unittest.TestCase):
         width400 = 0.120 - 0.035
         self.assertAlmostEqual((0.171 + 0.157) / width400, 3.9, delta=0.1)
 
+    @reference_numbers
     def test_pooling_bias(self):
         r = self.results()
         p = R.pooling_bias(r["runs"], r["queries"])

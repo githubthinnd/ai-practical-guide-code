@@ -2,6 +2,7 @@
 except the latency figures, which depend on the machine (only their relations are asserted). Reuses aiguide.cnn and
 aiguide.vision; about 2 minutes without the code/.memo cache."""
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 EXCLUSIVE = True                        # measures wall-clock latency: run alone
@@ -42,6 +43,7 @@ def cell(values, scale, fmt):
 
 @unittest.skipUnless(HAVE, "needs numpy, scikit-learn and torch")
 class TestMilestone0(unittest.TestCase):
+    @reference_numbers
     def test_transfer_table(self):
         r = P.transfer_by_seed()
         want = {20: ("0.549", "28.4"), 50: ("0.596", "45.6"), 200: ("0.785", "59.1"), 1000: ("0.975", "79.6")}
@@ -60,6 +62,7 @@ class TestMilestone0(unittest.TestCase):
         self.assertLess(rec["finetune"].min(), 75)
         self.assertTrue(all(100 * np.mean([v[1] for v in r[n]["finetune"]]) < 75 for n in (20, 50, 200)))
 
+    @reference_numbers
     def test_segmentation(self):
         r = P.segmentation_run()
         self.assertEqual((r["n_defective"], r["missed"], r["missed_spot"], r["n_spot"], r["missed_scratch"], r["n_scratch"]),
@@ -68,6 +71,7 @@ class TestMilestone0(unittest.TestCase):
         self.assertAlmostEqual(r["dice"], 0.378, delta=H3)
         printed(self, r"\num{0.233}", r"\num{0.378}", r"$\num{1022}$", "$507$", "$515$")
 
+    @reference_numbers
     def test_shortcut(self):
         r = C.shortcut_experiment()
         self.assertAlmostEqual(100 * r["clean"]["cam_clean"][0], 81.1, delta=H1)
@@ -85,6 +89,7 @@ class TestMilestone0(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy, scikit-learn and torch")
 class TestMilestone1(unittest.TestCase):
+    @reference_numbers
     def test_operating_point(self):
         r = V.operating_points()
         b = r["best"]
@@ -106,6 +111,7 @@ class TestMilestone1(unittest.TestCase):
         self.assertAlmostEqual(r["stain"], 0.539, delta=H3)
         printed(self, r"\num{0.983}", r"\num{1.000}", r"\num{0.539}")
 
+    @reference_numbers
     def test_export_and_quantization(self):
         r = P.edge_check()
         self.assertEqual(r["max_diff"], 0.0)
@@ -128,6 +134,7 @@ class TestMilestone1(unittest.TestCase):
             self.assertGreaterEqual(r[b][1], r[b][0])
         self.assertLess(r[1][0], 5.0)
 
+    @reference_numbers
     def test_lighting_and_blur(self):
         r = V.lighting_experiment()
         rows = {"fixed": (0.524, 0.911, 0.979, 0.973, 0.958), "augmented": (0.964, 0.984, 0.986, 0.983, 0.974)}

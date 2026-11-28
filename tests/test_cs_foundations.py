@@ -7,6 +7,7 @@ import math
 import unittest
 
 from aiguide import cs_foundations as C
+from aiguide.refplatform import reference_numbers
 
 # Measures wall-clock time: tools/run_tests.py runs this module alone, never next to other tests.
 EXCLUSIVE = True
@@ -117,6 +118,7 @@ class TestConcurrency(unittest.TestCase):
         self.assertAlmostEqual(C.amdahl(0.9, 1e12), 10, places=6)
         self.assertAlmostEqual(C.amdahl(0.99, 8), 7.4766, places=4)
 
+    @reference_numbers
     def test_gil(self):
         r = C.gil_experiment()
         self.assertLess(r["serial"] / r["threads"], 1.3)     # threads do not help pure-Python CPU work
@@ -142,6 +144,7 @@ class TestConcurrency(unittest.TestCase):
 
 
 class TestDistributed(unittest.TestCase):
+    @reference_numbers
     def test_serialization(self):
         r = C.serialization_experiment()
         self.assertEqual((r["json_bytes"], r["csv6_bytes"], r["binary_bytes"]), (2062997, 916024, 800000))

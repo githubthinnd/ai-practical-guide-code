@@ -1,6 +1,7 @@
 """Reproduce every number printed in the chapter "Distributed Training" (numpy 2.3.4, torch 2.15.0 in code/.venv)."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import numpy as np
@@ -114,6 +115,7 @@ class TestModelParallel(unittest.TestCase):
                 self.assertEqual(r["makespan"], 2 * (m + p - 1))
                 self.assertEqual(r["peak_activations_1f1b"], min(m, p))
 
+    @reference_numbers
     def test_expert_overflow(self):
         expect = {(1024, 8, 1.0): (0.0330, 0.0328), (4096, 64, 1.0): (0.0494, 0.0494),
                   (4096, 64, 1.25): (0.00127, 0.00128)}

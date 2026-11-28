@@ -3,6 +3,7 @@ P01 experiments, in code/.venv). Prices, rates and service times are illustrativ
 import math
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 try:
@@ -209,6 +210,7 @@ class TestQueues(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy and scikit-learn")
 class TestDebtAndEstimates(unittest.TestCase):
+    @reference_numbers
     def test_stale_threshold(self):
         r = S.cace_experiment()
         self.assertAlmostEqual(r["break_even"], 0.139, delta=HALF)

@@ -2,6 +2,7 @@
 machine; these tests only assert the relations the argument needs, with wide margins."""
 import statistics
 import unittest
+from aiguide.refplatform import reference_numbers
 
 EXCLUSIVE = True                        # measures wall-clock time: run alone
 
@@ -15,6 +16,7 @@ except ImportError:  # pragma: no cover
 
 @unittest.skipUnless(HAVE, "needs torch")
 class TestProfile(unittest.TestCase):
+    @reference_numbers
     def test_relations(self):
         r = G.profile_step()
         first, rest = r["times"][0], statistics.median(r["times"][1:])

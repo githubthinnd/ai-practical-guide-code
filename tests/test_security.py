@@ -2,6 +2,7 @@
 Attack probabilities, permissions and detector rates are assumptions stated in the chapter."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import numpy as np
@@ -45,6 +46,7 @@ class TestAdversarial(unittest.TestCase):
         close(self, math.sqrt(1024) * 0.01 * 0.04, 0.0128, 4)
         self.assertEqual(math.sqrt(1024), 32)
 
+    @reference_numbers
     def test_table(self):
         r = S.adversarial_table()
         want = {0.0: (1.000, 1.000, 1.000), 0.005: (0.998, 0.998, 1.000), 0.01: (0.979, 0.970, 1.000),
@@ -76,6 +78,7 @@ class TestPrivacyAttacks(unittest.TestCase):
         for n, want in ((50, 0.781), (200, 0.944), (1000, 0.978)):
             close(self, r[n], want, 3)
 
+    @reference_numbers
     def test_membership(self):
         r = S.membership_experiment()
         want = {"logistic": (0.492, 0.833, 0.835), "forest": (0.710, 1.000, 0.820), "forest_leaf20": (0.516, 0.829, 0.837)}

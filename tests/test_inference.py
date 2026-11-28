@@ -5,6 +5,7 @@ Wall-clock timings depend on the machine; for those only the direction and a con
 import math
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 # Measures wall-clock time: tools/run_tests.py runs this module alone, never next to other tests.
@@ -67,6 +68,7 @@ class TestLoop(unittest.TestCase):
         self.assertAlmostEqual(PT.evaluate(model, lang.test, T=INF.T_CTX), 1.2804, places=4)
         self.assertAlmostEqual(lang.H, 1.2782, places=4)
 
+    @reference_numbers
     def test_cache_matches_recomputation(self):
         _, model, _ = _lang_model()
         r = INF.cache_check(model)
@@ -123,6 +125,7 @@ class TestDecodingStrategies(unittest.TestCase):
         self.assertAlmostEqual(0.5 * 0.4, 0.20)
         self.assertAlmostEqual(0.4 * 0.9, 0.36)
 
+    @reference_numbers
     def test_greedy_cycles(self):
         lang, model, _ = _lang_model()
         self.assertEqual(INF.greedy_cycles(lang.P), [(11, 241, 6), (2, 14, 3), (1, 1, 0)])
@@ -150,6 +153,7 @@ class TestDecodingStrategies(unittest.TestCase):
         self.assertAlmostEqual(t["exact_mean"], -7.1291, places=4)
         self.assertAlmostEqual(-t["exact_mean"] / 10, 0.7129, places=4)
 
+    @reference_numbers
     def test_decoding_table(self):
         lang, model, _ = _lang_model()
         t = INF.decoding_table(model, lang)
@@ -170,6 +174,7 @@ class TestDecodingStrategies(unittest.TestCase):
         self.assertAlmostEqual(1000 * INF.model_tail_mass(model, lang), 2.41, places=2)
         self.assertAlmostEqual(2.33 / 0.41, 5.7, places=1)
 
+    @reference_numbers
     def test_tradeoff_figure(self):
         lang, model, _ = _lang_model()
         c = INF.tradeoff_curves(model, lang)
@@ -227,6 +232,7 @@ class TestPhases(unittest.TestCase):
         self.assertAlmostEqual(INF.decode_step_seconds(N, 1, 2 ** 30, G["peak_flops"], G["bandwidth"]) * 1e3,
                                7.237, places=3)
 
+    @reference_numbers
     def test_cpu_trends(self):
         r = INF.matmul_throughput()
         self.assertLess(r[1], r[64])

@@ -1,6 +1,7 @@
 """Reproduce every number printed in the chapter "Training deep networks effectively"."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import torch
@@ -91,6 +92,7 @@ class TestResidual(unittest.TestCase):
         self.assertEqual(6 ** 5, 7776)
         self.assertAlmostEqual(1.05 ** 10, 1.6289, places=4)
 
+    @reference_numbers
     def test_training(self):
         want = {(10, False, "sgd"): 0.0018, (30, False, "sgd"): 0.6810, (50, False, "sgd"): 0.6876,
                 (10, True, "sgd"): 0.0146, (30, True, "sgd"): 0.0092, (50, True, "sgd"): 0.0194,
@@ -158,6 +160,7 @@ class TestRegularization(unittest.TestCase):
         self.assertAlmostEqual(dt.bayes_accuracy(), 0.8849, places=4)
         self.assertAlmostEqual(dt.bayes_rule_test_accuracy(), 0.8985, places=4)
 
+    @reference_numbers
     def test_table(self):
         want = {"none": (4.985, 0.8049, 0.0485), "wd": (0.975, 0.8250, 0.0366),
                 "dropout": (3.342, 0.8133, 0.0469), "augment": (0.306, 0.8874, 0.0108)}

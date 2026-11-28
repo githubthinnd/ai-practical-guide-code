@@ -2,6 +2,7 @@
 in code/.venv). Wall-clock measurements are in test_model_opt_timing.py."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import numpy as np
@@ -129,6 +130,7 @@ class TestQuantization(unittest.TestCase):
         self.assertEqual(self.t["params"], 105216)
         self.assertEqual(self.t["matrix_params"], 98304)
 
+    @reference_numbers
     def test_table(self):
         expect = {8: (0.0023, 0.0023, 1.690e-6, 1.697e-6), 6: (0.0028, 0.0023, 2.847e-5, 2.848e-5),
                   4: (0.0102, 0.0033, 5.161e-4, 5.586e-4), 3: (0.2696, 0.0095, 2.078e-3, 3.042e-3),
@@ -144,6 +146,7 @@ class TestQuantization(unittest.TestCase):
             self.assertLess(abs(r["mse"] / r["pred_mse"] - 1), 0.01)
         self.assertAlmostEqual(self.t[(2, False)]["pred_mse"] / self.t[(2, False)]["mse"], 4.64, delta=0.0051)
 
+    @reference_numbers
     def test_outlier(self):
         o = M.outlier_experiment()
         H = self.H
@@ -157,6 +160,7 @@ class TestQuantization(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestPruning(unittest.TestCase):
+    @reference_numbers
     def test_table(self):
         p = M.pruning_table()
         H = p["H"]
@@ -173,6 +177,7 @@ class TestPruning(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestDistillation(unittest.TestCase):
+    @reference_numbers
     def test_table(self):
         d = M.distillation_table()
         H = d["H"]

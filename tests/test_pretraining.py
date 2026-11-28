@@ -2,6 +2,7 @@
 import math
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 try:
@@ -100,6 +101,7 @@ class TestScaling(unittest.TestCase):
             cls.grid = PT.scaling_grid()
         return cls.grid
 
+    @reference_numbers
     def test_grid(self):
         want = {(8, 2 ** 15): 2.1202, (8, 2 ** 17): 1.6871, (8, 2 ** 19): 1.5439, (8, 2 ** 21): 1.3626,
                 (16, 2 ** 15): 1.8733, (16, 2 ** 17): 1.6159, (16, 2 ** 19): 1.4372, (16, 2 ** 21): 1.3034,
@@ -180,6 +182,7 @@ class TestInContextLearning(unittest.TestCase):
     def test_reference(self):
         self.assertAlmostEqual(PT.no_context_reference(), 1.2179, places=4)
 
+    @reference_numbers
     def test_curves_and_figure(self):
         curves = {L: PT.icl_curve(n_layer=L) for L in (1, 2)}
         want = {1: [2.8583, 0.4043, 0.1437, 0.1216, 0.0234, 0.0148, 0.0109, 0.0372, 0.0065, 0.006, 0.0406, 0.0042, 0.0072],

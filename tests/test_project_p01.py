@@ -1,5 +1,6 @@
 """Reproduce every number of the P01 reference solution (Appendix F) and check that it is printed in both languages."""
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 DEPENDS = ["book/appendices/project-solutions/p01/vi.tex", "book/appendices/project-solutions/p01/en.tex"]
@@ -145,6 +146,7 @@ class TestMilestones01(Printed):
         np.testing.assert_allclose(f["mean_scale"], f["mean_train_imputed"])
         self.assertEqual((f["median_train"][0], f["median_all"][0]), (12.0, 13.0))
 
+    @reference_numbers
     def test_m4(self):
         r = P.m4_compare()
         for k, fold, lo, hi, gap in (("logreg", 0.699, 0.681, 0.718, 0.002), ("forest", 0.673, 0.653, 0.692, 0.028),
@@ -169,6 +171,7 @@ class TestMilestones01(Printed):
                      ("region", 0.121)):
             self.near(imp["effect"][k], v)
 
+    @reference_numbers
     def test_m5(self):
         r = P.m5_models_at_capacity()
         self.near(r["break_even"], 0.139)

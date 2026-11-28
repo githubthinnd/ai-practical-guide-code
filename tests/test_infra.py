@@ -1,6 +1,7 @@
 """Reproduce every number printed in the chapter "Large-Scale Inference Infrastructure" (numpy 2.3.4 in code/.venv)."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import numpy as np  # noqa: F401
@@ -143,6 +144,7 @@ class TestReliability(unittest.TestCase):
         self.assertEqual(I_raw.replicas_for(14, 0.98, 0.999), 17)
         self.assertAlmostEqual(0.98 ** 14, 0.7536, delta=HALF4)
 
+    @reference_numbers
     def test_retries(self):
         self.assertAlmostEqual(I_raw.expected_attempts(0.5, 3), 1.875)
         self.assertAlmostEqual(I_raw.expected_attempts(0.9, 3), 3.439)

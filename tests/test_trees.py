@@ -6,6 +6,7 @@ from pathlib import Path
 
 from aiguide import trees as tr
 from aiguide.memo import memo_module
+from aiguide.refplatform import reference_numbers
 tr = memo_module(tr)   # expensive experiments cached on disk, see aiguide/memo.py
 
 # The ten customers of the hand-worked split example.
@@ -99,6 +100,7 @@ class TestP01Experiments(unittest.TestCase):
         cv = StratifiedKFold(5, shuffle=True, random_state=0)
         return cross_validate(model, x, y, cv=cv, scoring="roc_auc", return_train_score=True)
 
+    @reference_numbers
     def test_depth_curve_and_figure(self):
         from sklearn.tree import DecisionTreeClassifier
         x, y = tr.p01_xy()
@@ -149,6 +151,7 @@ class TestP01Experiments(unittest.TestCase):
         non = {k: round(v["test_score"].mean(), 3) for k, v in family(x, y).items()}
         self.assertEqual(non, {"logit": 0.682, "tree4": 0.751, "rf": 0.749, "hgb": 0.751})
 
+    @reference_numbers
     def test_importance_with_noise(self):
         imp, perm, std = tr.importance_with_noise()
         self.assertEqual(sorted(imp, key=imp.get, reverse=True)[:2], ["monthly_spend", "noise"])

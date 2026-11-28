@@ -3,6 +3,7 @@ recomputed and must match the printed value in both languages. The CPU wall-cloc
 made on the author's machine; their tests only assert the relations the argument needs, with wide margins."""
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 EXCLUSIVE = True                        # measures wall-clock time: run alone
@@ -112,6 +113,7 @@ class TestM1(unittest.TestCase, Printed):
         self.check(p0["tok_s"], "1089")
         self.check(p1["tok_s"], "1756")
 
+    @reference_numbers
     def test_quality(self):
         q = self.q
         self.assertEqual(q["windows"], 1000)
@@ -153,6 +155,7 @@ class TestM2(unittest.TestCase, Printed):
         self.assertAlmostEqual(P.knee_from_times(times), 36.1, delta=0.15)      # from the rounded times
         self.check(36.1 / 40.4, "0.89")
 
+    @reference_numbers
     def test_cpu_knee_within_factor_two(self):
         r = P.cpu_knee()
         self.assertGreater(r["peak"] / r["bw"], 5)                    # 20 FLOP/byte on the author's machine

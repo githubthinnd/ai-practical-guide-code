@@ -7,6 +7,7 @@ from pathlib import Path
 
 from aiguide import prompting as PR
 from aiguide.memo import memo_module
+from aiguide.refplatform import reference_numbers
 PR = memo_module(PR)   # expensive experiments cached on disk, see aiguide/memo.py
 
 try:
@@ -150,6 +151,7 @@ class TestAddition(unittest.TestCase):
             cls.models[(fmt, n, seed)] = PR.train_adder(fmt, n, seed=seed)
         return cls.models[(fmt, n, seed)]
 
+    @reference_numbers
     def test_format_grid(self):
         for (n, fmt), want in GRID.items():
             got = []
@@ -160,6 +162,7 @@ class TestAddition(unittest.TestCase):
                 self.assertAlmostEqual(g, w, places=4, msg=f"{n} {fmt}")
             self.assertAlmostEqual(sum(got) / len(got), MEANS[(n, fmt)], places=4)
 
+    @reference_numbers
     def test_carries_and_digits(self):
         m, test = self.model("plain", 1000, 0)
         r, _ = self.model("reversed", 1000, 0)
@@ -187,6 +190,7 @@ class TestAddition(unittest.TestCase):
         self.assertEqual(wrong, [20, 130, 219, 1])
         self.assertEqual(round((1 - 0.843) * 2000), 314)
 
+    @reference_numbers
     def test_self_consistency(self):
         cases = {("plain", 1000, 0): (0.843, 0.7987, {1: 0.798, 5: 0.828, 11: 0.8335, 21: 0.837},
                                       {5: 0.8230, 11: 0.8276, 21: 0.8294}, 0.168),
@@ -203,6 +207,7 @@ class TestAddition(unittest.TestCase):
                 self.assertAlmostEqual(sc[f"predicted_{k}"], v, places=4)
             self.assertAlmostEqual(sc["share_below_half"], below, places=4)
 
+    @reference_numbers
     def test_paired_comparison(self):
         a, test = self.model("plain", 1000, 0)
         b, _ = self.model("plain", 1000, 4)

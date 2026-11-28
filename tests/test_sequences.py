@@ -1,6 +1,7 @@
 """Reproduce every number printed in the chapter "Sequence Models: RNN, LSTM and seq2seq" (torch 2.15.0, CPU, one thread)."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 # Measures wall-clock time: tools/run_tests.py runs this module alone, never next to other tests.
 EXCLUSIVE = True
@@ -86,6 +87,7 @@ class TestRNN(unittest.TestCase):
         self.assertAlmostEqual(S.gradient_ratio("rnn", 30) / 8.71e-10, 1.0, delta=0.001)
         self.assertEqual(S.gradient_ratio("rnn", 100), 0.0)
 
+    @reference_numbers
     def test_latch(self):
         r = S.latch_analysis()
         self.assertEqual(r["acc"], 1.0)
@@ -142,6 +144,7 @@ class TestGating(unittest.TestCase):
             self.assertAlmostEqual(S.sigmoid(b), sig, places=4)
             self.assertEqual([f"{S.sigmoid(b) ** (T - 1):.2e}" for T in S.RECALL_T], factors)
 
+    @reference_numbers
     def test_recall_table(self):
         expected = {
             ("rnn", None): [(1.0, 1.0), (1.0, 1.0), (0.477, 0.511)],
@@ -213,6 +216,7 @@ class TestSeq2Seq(unittest.TestCase):
         self.assertEqual(int(alpha.argmax()), 2)
         self.assertAlmostEqual(ctx.item(), 0.804737, places=5)
 
+    @reference_numbers
     def test_reverse_table(self):
         expected = {
             (False, 5): (0.999, 0.998), (False, 10): (0.862, 0.502), (False, 15): (0.590, 0.016),

@@ -2,6 +2,7 @@
 import math
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 CHAPTER = Path(__file__).resolve().parents[2] / "book/parts/deep-learning/representation-learning"
@@ -150,6 +151,7 @@ class TestAutoencoder(unittest.TestCase):
         self.assertAlmostEqual(((x - z * u) ** 2).sum(), 2.0, places=12)
         np.testing.assert_allclose((2 * u @ x) * (u / 2), [1, 1])
 
+    @reference_numbers
     def test_linear_autoencoder_is_pca(self):
         r = E.linear_ae_vs_pca()
         ev = r["eigenvalues"].numpy()
@@ -163,6 +165,7 @@ class TestAutoencoder(unittest.TestCase):
         self.assertLess(float(r["angles"].max()), 0.1)
         np.testing.assert_allclose(r["gram"].numpy().round(3), [[2.198, -0.659], [-0.659, 2.389]])
 
+    @reference_numbers
     def test_curve(self):
         r = E.curve_autoencoders()
         self.assertAlmostEqual(r["pca"], 0.0884, places=4)
@@ -202,6 +205,7 @@ class TestContrastive(unittest.TestCase):
         self.assertAlmostEqual(loss, 0.6451, places=4)
         np.testing.assert_allclose(p, [0.5246, 0.2879, 0.1294, 0.0581], atol=5e-5)
 
+    @reference_numbers
     def test_pca_vs_contrastive(self):
         r = E.pca_vs_contrastive()
         np.testing.assert_allclose(r["eigenvalues"].numpy().round(3), [0.997, 1.031, 3.960, 3.986], atol=1e-3)

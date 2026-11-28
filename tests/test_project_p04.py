@@ -4,6 +4,7 @@ asserted. The corpus is the book's own Vietnamese prose read from git at aiguide
 and the repository history. About 4 minutes on one CPU thread without the code/.memo cache."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 EXCLUSIVE = True                        # measures wall-clock generation time: run alone
@@ -109,6 +110,7 @@ class TestMilestone1(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestMilestone2(unittest.TestCase):
+    @reference_numbers
     def test_grid(self):
         g = P.pretraining_grid()
         want = {32: (62336, 4.3349, 4.2173, 4.0985), 64: (173824, 4.1491, 3.9437, 3.7517),
@@ -135,6 +137,7 @@ class TestMilestone2(unittest.TestCase):
                 r"\num{17.8}", r"$\num{30232}$", r"$\num{89427}$")
         self.assertEqual(len(P.tokenized()["test"]) - 1, 30232)
 
+    @reference_numbers
     def test_ngram_and_criterion(self):
         n = P.ngram_baseline()
         self.assertEqual(n["best"], (2, 0.03))
@@ -155,6 +158,7 @@ class TestMilestone2(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestMilestone3(unittest.TestCase):
+    @reference_numbers
     def test_cache(self):
         r = P.cache_logit_check()
         self.assertTrue(r["same_tokens"])
@@ -162,10 +166,12 @@ class TestMilestone3(unittest.TestCase):
         self.assertAlmostEqual(r["max_logit_diff"] * 1e6, 8.6, delta=H1)
         printed(self, r"$\num{8.6e-6}$")
 
+    @reference_numbers
     def test_cache_timing_relation(self):
         r = P_raw.cache_timing()
         self.assertGreaterEqual(r["speedup"], 5.0)
 
+    @reference_numbers
     def test_decoding(self):
         r = P.decoding_experiment()
         want = {"test text": (1.36, 9360, 13697, 64.1), "greedy": (23.66, 1589, 2678, 13.8),

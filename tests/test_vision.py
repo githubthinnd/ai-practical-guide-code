@@ -3,6 +3,7 @@ CPU thread, in code/.venv). Defects of the P03 surfaces are planted, so recall, 
 blur and unseen defect types are measured against known truth. Wall-clock claims are in test_vision_timing.py."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import numpy as np
@@ -34,6 +35,7 @@ class TestOperatingPoints(unittest.TestCase):
         self.assertAlmostEqual(1e6 * 0.009154, 9154.0)
         self.assertAlmostEqual(1000 * (0.005 * 0.219 * 50 + 0.009154 * 1), 63.9, delta=H1)
 
+    @reference_numbers
     def test_table(self):
         r = self.r
         self.assertAlmostEqual(r["auc"], 0.979, delta=H3)
@@ -63,6 +65,7 @@ class TestOperatingPoints(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestAnomaly(unittest.TestCase):
+    @reference_numbers
     def test_experiment(self):
         r = V.anomaly_experiment()
         expect = {"range": (0.676, 0.766, 0.693), "patch3": (0.973, 1.000, 0.535), "patch5": (0.983, 1.000, 0.539),
@@ -88,6 +91,7 @@ class TestAnomaly(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestEdge(unittest.TestCase):
+    @reference_numbers
     def test_export_and_quantization(self):
         r = V.edge_experiment()
         self.assertEqual(r["params"], 5954)
@@ -121,6 +125,7 @@ class TestEdge(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestPhysical(unittest.TestCase):
+    @reference_numbers
     def test_lighting(self):
         r = V.lighting_experiment()
         expect = {"fixed": (0.524, 0.911, 0.979, 0.973, 0.958), "per_image": (0.970, 0.970, 0.970, 0.970, 0.964),
@@ -131,6 +136,7 @@ class TestPhysical(unittest.TestCase):
                     self.assertAlmostEqual(r[k][g], v, delta=H3)
         self.assertAlmostEqual(r["fixed"][1.0] - r["per_image"][1.0], 0.009, delta=H3)
 
+    @reference_numbers
     def test_blur(self):
         r = V.blur_experiment()
         expect = {1: (0.979, 0.988, 0.971), 2: (0.757, 0.729, 0.787), 4: (0.551, 0.534, 0.567), 8: (0.494, 0.497, 0.490)}

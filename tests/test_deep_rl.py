@@ -2,6 +2,7 @@
 code/.venv). Exact answers come from value iteration, linear solves and closed forms; learning runs use fixed seeds."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import numpy as np
@@ -18,6 +19,7 @@ HALF = 0.00051
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestDQN(unittest.TestCase):
+    @reference_numbers
     def test_ablation(self):
         r = D.dqn_summary()
         self.assertEqual(r["dqn"]["optimal_seeds"], 4)

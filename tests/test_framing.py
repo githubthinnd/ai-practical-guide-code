@@ -4,6 +4,7 @@ stated in the chapter."""
 import math
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 try:
@@ -64,6 +65,7 @@ class TestPolicies(unittest.TestCase):
         self.assertAlmostEqual(cheap["model"]["profit"] / cheap["everyone"]["profit"], 1.5, delta=0.05)  # "about half more"
         self.assertLess(cheap["rule"]["precision"], 0.4167)                   # the rule loses with the dear offer
 
+    @reference_numbers
     def test_metrics(self):
         r = F.metric_experiment()
         self.assertEqual(r["k"], 75)

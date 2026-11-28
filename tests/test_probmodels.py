@@ -4,6 +4,7 @@ documents come from known word distributions; mixtures are sampled from known pa
 import math
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 try:
@@ -83,6 +84,7 @@ class TestNaiveBayes(unittest.TestCase):
         self.assertEqual(np.array(P_raw.SPAM_DOCS).sum(0).tolist(), [3, 3, 3, 0, 0])
         self.assertEqual(np.array(P_raw.HAM_DOCS).sum(0).tolist(), [1, 0, 0, 3, 3])
 
+    @reference_numbers
     def test_text_experiment(self):
         t = P.text_experiment()
         self.assertAlmostEqual(t["bayes"], 0.0514, delta=0.00005)

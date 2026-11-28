@@ -3,6 +3,7 @@ scikit-learn 1.7.2 in code/.venv; CPU, fixed seeds). The transfer experiment tak
 import hashlib
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 try:
@@ -58,6 +59,7 @@ class TestConvolution(unittest.TestCase):
         self.assertEqual(C.out_size(224, 7, 2, 3), 112)
         self.assertEqual((224 + 6 - 7) // 2, 111)
 
+    @reference_numbers
     def test_parameters_and_equivariance(self):
         from aiguide import cnn as C
         self.assertEqual(C.count_params(torch.nn.Conv2d(1, 32, 3)), 320)
@@ -77,6 +79,7 @@ class TestConvolution(unittest.TestCase):
         self.assertEqual(C.receptive_field([(3, 1)] * 3)[2][0], 7)
         self.assertEqual((2 * 9, 25, 3 * 9, 49), (18, 25, 27, 49))
 
+    @reference_numbers
     def test_shift_experiment(self):
         from aiguide import cnn as C
         r = C.shift_experiment()
@@ -98,6 +101,7 @@ class TestStructure(unittest.TestCase):
                                 ("MaxPool2d", (16, 8, 8), 0), ("Conv2d", (32, 8, 8), 4640), ("GlobalPool", (32,), 0),
                                 ("Linear", (2,), 66)])
 
+    @reference_numbers
     def test_pooling(self):
         r = cached("pooling_experiment")
         self.assertAlmostEqual(r["avg"][0], 0.930, delta=HALF)
@@ -156,6 +160,7 @@ class TestP03AndTransfer(unittest.TestCase):
         self.assertEqual(np.bincount(k).tolist(), [2034, 1029, 937])
         self.assertAlmostEqual(float(M[y == 1].mean()) * 100, 1.5, delta=0.05)
 
+    @reference_numbers
     def test_table_and_figure(self):
         r = cached("transfer_experiment")
         want = {20: {"scratch": (0.549, 2.5), "probe": (0.950, 53.3), "finetune": (0.854, 28.4), "unrelated": (0.535, 1.9)},
@@ -189,6 +194,7 @@ class TestDetectionSegmentation(unittest.TestCase):
         self.assertAlmostEqual(100 / 2400, 0.0417, places=4)
         self.assertEqual(C.nms(B, [0.9, 0.8, 0.7, 0.6]), [0, 2, 3])
 
+    @reference_numbers
     def test_segmentation(self):
         r = cached("segmentation_experiment")
         self.assertEqual(r["params"], 23073)
@@ -211,6 +217,7 @@ class TestViT(unittest.TestCase):
         self.assertEqual(196 ** 2, 38416)
         self.assertEqual((24 // 4) ** 2, 36)
 
+    @reference_numbers
     def test_vit_vs_cnn(self):
         r = cached("vit_experiment")
         want = {("cnn", 500): (0.983, 0.980), ("vit", 500): (0.894, 0.912), ("cnn", 4000): (0.985, 0.986),
@@ -225,6 +232,7 @@ class TestViT(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "needs numpy, torch and scikit-learn")
 class TestShortcut(unittest.TestCase):
+    @reference_numbers
     def test_table(self):
         r = cached("shortcut_experiment")
         self.assertAlmostEqual(r["clean"]["biased"], 0.970, delta=HALF)

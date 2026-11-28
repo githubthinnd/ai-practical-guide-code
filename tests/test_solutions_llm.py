@@ -2,6 +2,7 @@
 an exercise names them) and must appear in both language versions of the fragment."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 import unicodedata
 from pathlib import Path
 
@@ -315,6 +316,7 @@ class TestAdvancedTransformer(Base):
             self.assertTrue(np.allclose(Rm.T @ Rm, np.eye(8), atol=1e-12))
             self.assertAlmostEqual((Rm @ q) @ (Rn @ k), q @ S.rope_matrix(n - m) @ k, places=10)
 
+    @reference_numbers
     def test_n2_two_digit_addition(self):
         r = SM.addition_summary()
         self.assertEqual(sorted(r), [0, 1000, 2000, 3000, 4000])

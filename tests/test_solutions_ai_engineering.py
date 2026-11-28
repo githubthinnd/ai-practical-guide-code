@@ -3,6 +3,7 @@ chapters' own functions where the exercise names them) and must appear in both l
 import math
 import pathlib
 import unittest
+from aiguide.refplatform import reference_numbers
 
 DEPENDS = ["book/appendices/solutions/ai-engineering/vi.tex", "book/appendices/solutions/ai-engineering/en.tex"]
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -368,6 +369,7 @@ class TestAIEngineeringAdvanced(Printed):
         self.num(100 * r["closed_share"], "0.2")
         self.shown("= 1 + \\num{0.01} - \\num{0.05} = \\num{0.96}")
 
+    @reference_numbers
     def test_monitoring_n(self):
         r = S.monitoring_n1()
         self.num(r["mean"], "0.0107")

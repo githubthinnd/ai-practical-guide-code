@@ -3,6 +3,7 @@ code/.venv). The image-text data, the mixture used for guidance and the generate
 counts, frame counts, error rates and the latent compression ratio are exact."""
 import math
 import unittest
+from aiguide.refplatform import reference_numbers
 
 try:
     import numpy as np  # noqa: F401
@@ -39,6 +40,7 @@ class TestContrastive(unittest.TestCase):
         self.assertGreater(loss.item(), 0)
         self.assertAlmostEqual(math.log(1 + math.exp(-6) + math.exp(-8)), 0.00281, delta=0.000005)
 
+    @reference_numbers
     def test_zero_shot(self):
         r = self.r
         self.assertAlmostEqual(100 * r["acc_seen"], 99.5, delta=H1)
@@ -52,6 +54,7 @@ class TestContrastive(unittest.TestCase):
         self.assertAlmostEqual(100 * r["shape_one_word"], 81.4, delta=H1)
         self.assertAlmostEqual(100 * r["shape_ensemble"], 82.8, delta=H1)
 
+    @reference_numbers
     def test_geometry(self):
         r = self.r
         self.assertAlmostEqual(r["gap"], 0.203, delta=H3)
@@ -59,6 +62,7 @@ class TestContrastive(unittest.TestCase):
         self.assertAlmostEqual(r["cos_img_img"], 0.105, delta=H3)
         self.assertAlmostEqual(r["cos_txt_txt"], 0.113, delta=H3)
 
+    @reference_numbers
     def test_existence(self):
         e = self.r["exist"]
         self.assertAlmostEqual(e["threshold"], 0.621, delta=H3)

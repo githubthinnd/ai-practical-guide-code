@@ -114,7 +114,7 @@ class TestAppendixEnvironment(unittest.TestCase):
         runner = (ROOT / "tools/run_tests.py").read_text(encoding="utf-8")
         self.assertIn('os.environ.get("AIGUIDE_TEST_THREADS", "4")', runner)
         self.assertIn("cache[t.stem] = entry", runner)          # one entry per module: last environment wins
-        self.assertIn("sys.version, *pkgs", runner)              # fingerprint includes Python and packages
+        self.assertIn("sys.version, platform.system(), platform.machine(), *pkgs", runner)   # Python, OS, CPU, packages
         for text in TEXTS.values():
             self.assertIn("$4$", text)
 
@@ -141,6 +141,36 @@ class TestAppendixEnvironment(unittest.TestCase):
         self.assertEqual(round(539_172_352 / 1e6), 539)
         for text in TEXTS.values():
             self.assertEqual(text.count("$539$ MB"), 2)
+
+class TestReferencePlatform(unittest.TestCase):
+    """The mechanism that keeps platform-bound numbers from being counted as passed (aiguide/refplatform.py)."""
+
+    def _run(self, forced):
+        import os, subprocess, sys, textwrap
+        code = textwrap.dedent("""
+            import unittest
+            from aiguide.refplatform import reference_numbers
+            class T(unittest.TestCase):
+                @reference_numbers
+                def test_x(self):
+                    self.assertEqual(1, 1)
+            unittest.main(argv=["t", "-v"])
+        """)
+        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+        env.pop("AIGUIDE_PLATFORM", None)
+        if forced:
+            env["AIGUIDE_PLATFORM"] = forced
+        r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+        return r.stderr
+
+    def test_skipped_off_reference_and_run_on_it(self):
+        self.assertIn("skipped 'REFPLATFORM", self._run("Linux/x86_64"))
+        self.assertNotIn("skipped", self._run("Darwin/arm64"))
+
+    def test_runner_reports_it_separately(self):
+        runner = (Path(__file__).resolve().parents[2] / "tools" / "run_tests.py").read_text(encoding="utf-8")
+        self.assertIn("REFPLATFORM", runner)
+        self.assertIn("CHƯA KIỂM CHỨNG", runner)
 
 
 if __name__ == "__main__":

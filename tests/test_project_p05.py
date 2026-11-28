@@ -1,6 +1,7 @@
 """Reproduce every number printed in Appendix F, P05 (document question-answering assistant). numpy and torch in
 code/.venv. Deterministic experiments are cached (aiguide/memo.py); the two latency checks measure wall-clock time."""
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 DEPENDS = ["book/appendices/project-solutions/p05/vi.tex", "book/appendices/project-solutions/p05/en.tex"]
@@ -80,6 +81,7 @@ class TestM0(Printed):
 
 @unittest.skipUnless(HAVE, "needs numpy and torch")
 class TestM1(Printed):
+    @reference_numbers
     def test_validation(self):
         v = P.m1_validation()
         self.close(v["bm25"]["all"][2], 0.568)
@@ -94,6 +96,7 @@ class TestM1(Printed):
             self.close(v[f"rerank{d}"]["all"][2], w)
         self.assertEqual(max((20, 50, 100), key=lambda d: v[f"rerank{d}"]["all"][2]), 50)
 
+    @reference_numbers
     def test_test_set(self):
         t = P.m1_test()
         self.close(t["recall50"]["all"], 0.998)

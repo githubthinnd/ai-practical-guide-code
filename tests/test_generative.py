@@ -4,6 +4,7 @@ maximum; estimator variances, the optimal discriminator and the optimal Gaussian
 import math
 import re
 import unittest
+from aiguide.refplatform import reference_numbers
 from pathlib import Path
 
 try:
@@ -59,6 +60,7 @@ class TestVAE(unittest.TestCase):
         self.assertAlmostEqual(r["s2"], 0.251, delta=HALF)
         self.assertAlmostEqual(r["s2_ppca"], 0.248, delta=HALF)
 
+    @reference_numbers
     def test_vae_ring(self):
         r = G.vae_ring()
         self.assertAlmostEqual(r["elbo"], -2.130, delta=HALF)
@@ -147,6 +149,7 @@ class TestDiffusionAndOthers(unittest.TestCase):
         self.assertAlmostEqual(p["fresh"]["frechet"], 0.004, delta=HALF)
         self.assertAlmostEqual(p["fresh"]["nn_train"], 0.014, delta=HALF)
 
+    @reference_numbers
     def test_figure(self):
         pts = G_raw.figure_points(G.vae_ring(), G.gan_ring(), G.ddpm_ring())
         for k in ("data", "vae", "gan", "ddpm"):

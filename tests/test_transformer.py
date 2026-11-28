@@ -5,6 +5,7 @@ import unittest
 
 from aiguide import attention as at
 from aiguide.numerics import softmax
+from aiguide.refplatform import reference_numbers
 
 Q = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
 K = Q
@@ -123,6 +124,7 @@ class TestMiniGPT(unittest.TestCase):
         self.assertTrue(torch.allclose(lx[0, :7], ly[0, :7], atol=1e-6))
         self.assertFalse(torch.allclose(lx[0, 7:], ly[0, 7:], atol=1e-6))
 
+    @reference_numbers
     def test_addition_demo(self):
         from aiguide import addition_gpt as demo
         from aiguide.memo import memo_module
@@ -167,6 +169,7 @@ class TestChapterExtras(unittest.TestCase):
         self.assertGreater(loss.item(), 10 * math.log(13))
         self.assertAlmostEqual(loss.item(), DEFAULT_INIT_LOSS, places=2)
 
+    @reference_numbers
     def test_held_out_predictions(self):
         try:
             import torch
