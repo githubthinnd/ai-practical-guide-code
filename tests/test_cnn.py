@@ -66,6 +66,7 @@ class TestConvolution(unittest.TestCase):
         self.assertEqual([8 * 9 + 8, 16 * 8 * 9 + 16, 32 * 16 * 9 + 32, 32 * 2 + 2], [80, 1168, 4640, 66])
         self.assertEqual(80 + 1168 + 4640 + 66, 5954)
         self.assertLess(C.equivariance_check()["max_diff"], 1e-5)
+        self.assertAlmostEqual(C.equivariance_check()["max_diff"], 2.4e-7, delta=0.05e-7)  # printed as 2.4e-7
 
     def test_receptive_field(self):
         from aiguide import cnn as C
