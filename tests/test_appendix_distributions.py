@@ -258,7 +258,7 @@ class TestPrintedCalls(unittest.TestCase):
         for s in ("stats.geom(p, loc=-1)", "torch.distributions.Exponential(rate)",
                   "torch.distributions.Gamma(concentration, rate)", "stats.lognorm(sigma, scale=exp(mu))"):
             for t in TEXTS.values():
-                self.assertIn(s, t)
+                self.assertIn(s, t.replace("\\allowbreak ", ""))   # \allowbreak only adds line-break points
 
     def test_torch_takes_rate(self):
         try:
