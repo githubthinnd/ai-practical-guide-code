@@ -707,3 +707,26 @@ def random_move_rate() -> float:
     """Share of winning positions where a uniformly random move is winning, averaged over positions."""
     pos = nim_positions()
     return sum(sum(not nim_winning(t) for t in nim_moves(s)) / len(nim_moves(s)) for s in pos) / len(pos)
+
+
+def search_effort(n: int = 20, runs: int = 100, seed: int = 0) -> dict:
+    """Work done by the two methods of local_search_experiment: mean number of segment reversals that 2-opt tries from a
+    random tour (the loop of two_opt, counted), and the number of offspring tours the genetic algorithm builds."""
+    _, dist = cities(n, seed)
+    rng = random.Random(seed)
+    tried = []
+    for _ in range(runs):
+        tour = list(range(n))
+        rng.shuffle(tour)
+        count, improved = 0, True
+        while improved:
+            improved = False
+            for i in range(n - 1):
+                for j in range(i + 2, n if i else n - 1):
+                    count += 1
+                    a, b, c, d = tour[i], tour[i + 1], tour[j], tour[(j + 1) % n]
+                    if dist[a][c] + dist[b][d] < dist[a][b] + dist[c][d] - 1e-12:
+                        tour[i + 1:j + 1] = reversed(tour[i + 1:j + 1])
+                        improved = True
+        tried.append(count)
+    return {"two_opt_tried": sum(tried) / runs, "genetic_offspring": (40 - 2) * 100}

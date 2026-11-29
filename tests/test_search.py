@@ -135,6 +135,18 @@ class TestLocalSearch(unittest.TestCase):
         self.assertAlmostEqual(math.exp(-0.1 / 0.5), 0.8187, places=4)
         self.assertAlmostEqual(math.exp(-0.1 / 0.01), 4.54e-5, delta=0.005e-5)
 
+    def test_effort_genetic_does_not_use_fewer_evaluations(self):
+        # the book explains the genetic algorithm's loss by its missing local step, not by a smaller budget
+        r = S.search_effort()
+        self.assertAlmostEqual(r["two_opt_tried"], 647.7, delta=0.05)
+        self.assertEqual(r["genetic_offspring"], 3800)
+        self.assertGreater(r["genetic_offspring"], 5 * r["two_opt_tried"])
+        for lang in ("vi", "en"):
+            text = (CHAPTER / f"{lang}.tex").read_text(encoding="utf-8")
+            self.assertIn(r"\num{3800}", text)
+            self.assertIn(r"\num{648}", text)
+            self.assertNotIn("ít đánh giá hơn" if lang == "vi" else "uses fewer evaluations", text)
+
     def test_held_karp_matches_brute_force(self):
         for n in (5, 7, 9):
             _, d = S.cities(n, 1)
