@@ -299,10 +299,11 @@ def amp_train(steps: int = 200, lr: float = 0.5, seed: int = 0) -> float:
     model = tb.TwoLayer(2, 16)
     opt = torch.optim.SGD(model.parameters(), lr=lr)
     scaler = torch.amp.GradScaler("cpu")
+    bce = nn.functional.binary_cross_entropy_with_logits
     for _ in range(steps):
         opt.zero_grad()
         with torch.autocast("cpu", dtype=torch.float16):     # forward pass in float16
-            loss = nn.functional.binary_cross_entropy_with_logits(model(X), y)
+            loss = bce(model(X), y)
         scaler.scale(loss).backward()                        # multiply the loss before backward
         scaler.step(opt)                                     # unscale; skip the step on inf/NaN
         scaler.update()                                      # adjust the scale factor
