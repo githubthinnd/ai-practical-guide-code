@@ -349,3 +349,411 @@ def bonus_not_potential(gamma: float = 0.9) -> dict:
     res = b - M @ np.linalg.lstsq(M, b, rcond=None)[0]
     return {"phi01": float(forced[1]), "phi00": float(forced[0]),
             "required": float(gamma * forced[1] - forced[0]), "residual": float(np.linalg.norm(res))}
+
+
+# ================================================================ [A] exercises (Appendix E)
+# Experiments that run longer than a second are memoised in the tests (memo_module); every seed is an argument.
+
+# ---------------------------------------------- MDP and dynamic programming [A]
+def demand_revenue_rewards():
+    """The bug of exercise mdp-dp:a1: revenue computed on demand instead of sales, i.e. the correct reward plus
+    price x (expected demand - expected sales)."""
+    P, R = mdp.inventory()
+    big = 200
+    pmf = mdp.poisson_pmf(mdp.LAM, big)
+    Rb = [r.copy() for r in R]
+    for q in range(mdp.CAP + 1):
+        for s in range(mdp.CAP + 1 - q):
+            sales = np.minimum(np.arange(big), s + q)
+            Rb[q][s] = R[q][s] + mdp.PRICE * (pmf @ np.arange(big) - pmf @ sales)
+    return P, R, Rb
+
+
+def simulate_inventory_stats(policy, gamma: float = 0.99, n: int = 4000, horizon: int = 1500, seed: int = 0) -> tuple:
+    """As mdp.simulate_inventory (same random draws), but returns the mean and the standard error of the mean."""
+    rng = np.random.default_rng(seed)
+    s = np.zeros(n, int)
+    total = np.zeros(n)
+    for t in range(horizon):
+        q = policy[s]
+        y = s + q
+        d = rng.poisson(mdp.LAM, n)
+        sales = np.minimum(d, y)
+        left = y - sales
+        total += gamma ** t * (mdp.PRICE * sales - mdp.FIXED * (q > 0) - mdp.UNIT * q - mdp.HOLD * left)
+        s = left
+    return float(total.mean()), float(total.std(ddof=1) / math.sqrt(n))
+
+
+def mdp_dp_a1(gamma: float = 0.99) -> dict:
+    """Values under the buggy reward: the (3, 14) policy evaluated with it, the optimum it selects and that policy's
+    true value; the simulation check that catches the bug (z-score of the exact value against the simulated mean)."""
+    P, R, Rb = demand_revenue_rewards()
+    opt = mdp.order_up_to(3, 14)
+    Vb, pol_b, _ = mdp.policy_iteration(P, Rb, gamma)
+    sim, se = simulate_inventory_stats(opt, gamma)
+    exact_bug = float(mdp.evaluate(P, Rb, opt, gamma)[0])
+    exact = float(mdp.evaluate(P, R, opt, gamma)[0])
+    return {"exact": exact, "bug_opt": exact_bug, "bug_best": float(Vb[0]), "bug_policy": pol_b.tolist(),
+            "bug_policy_true": float(mdp.evaluate(P, R, pol_b, gamma)[0]), "sim": sim, "se": se,
+            "z_bug": (exact_bug - sim) / se, "z_ok": (exact - sim) / se,
+            "never_order": mdp.PRICE * mdp.LAM / (1 - gamma)}
+
+
+def lead_time_inventory(cap: int = mdp.CAP, lam: float = mdp.LAM):
+    """Inventory with a one-week lead time. State (s, o): stock on hand s and the order o placed last week, which
+    arrives now; s + o <= cap. Action q: units ordered now, arriving next week, with s + o + q <= cap. This week sells
+    min(D, s + o); the costs of q are paid when it is ordered. Next state (left, q). Returns P, R, the state list."""
+    states = [(s, o) for s in range(cap + 1) for o in range(cap + 1 - s)]
+    index = {st: i for i, st in enumerate(states)}
+    S = len(states)
+    big = 200
+    pmf = mdp.poisson_pmf(lam, big)
+    P = [np.zeros((S, S)) for _ in range(cap + 1)]
+    R = [np.full(S, -np.inf) for _ in range(cap + 1)]
+    for q in range(cap + 1):
+        for i, (s, o) in enumerate(states):
+            y = s + o
+            if y + q > cap:
+                P[q][i, i] = 1.0                            # infeasible: never chosen (reward -inf)
+                continue
+            sales = np.minimum(np.arange(big), y)
+            left = y - sales
+            for k in range(big):
+                P[q][i, index[(left[k], q)]] += pmf[k]
+            R[q][i] = mdp.PRICE * (pmf @ sales) - (mdp.FIXED if q else 0.0) - mdp.UNIT * q - mdp.HOLD * (pmf @ left)
+    return P, R, states
+
+
+def mdp_dp_a2(gamma: float = 0.99) -> dict:
+    """Policy iteration on the lead-time model. The optimal order as a function of the inventory position s + o, whether
+    it is an (s, S) rule in the position, and the value from an empty shelf with nothing on order, against 1739.24."""
+    P, R, states = lead_time_inventory()
+    V, pol, its = mdp.policy_iteration(P, R, gamma)
+    Vv, polv, _ = mdp.value_iteration(P, R, gamma)
+    by_pos = {}
+    for (s, o), q in zip(states, pol):
+        by_pos.setdefault(s + o, set()).add(int(q))
+    consistent = all(len(v) == 1 for v in by_pos.values())
+    orders = {p: min(v) for p, v in by_pos.items()}
+    s_low = max(p for p, q in orders.items() if q > 0)
+    s_high = s_low + orders[s_low]
+    is_sS = consistent and all(orders[p] == (s_high - p if p <= s_low else 0) for p in orders)
+    i0 = states.index((0, 0))
+    return {"states": len(states), "iterations": its, "agree": bool((pol == polv).all()), "consistent": consistent,
+            "s": s_low, "S": s_high, "is_sS": is_sS, "orders": orders, "V0": float(V[i0]),
+            "no_lead": float(mdp.inventory_experiment((gamma,))[gamma]["V0"])}
+
+
+def drifting_bandits(T: int = 50_000, runs: int = 200, change: int = 25_000, new_best: float = 0.11,
+                     decay: float = 0.999, eps: float = 0.1, seed: int = 0) -> dict:
+    """The chapter's five arms; after `change` plays the best arm (0.20) drops to new_best, so the 0.16 arm becomes best.
+    Regret against the best arm at each time, averaged over runs, for epsilon-greedy, UCB1, Thompson, and Thompson
+    whose counts are multiplied by `decay` every play (discounted posterior). Also regret in each half, and the share
+    of plays on the new best arm in the last 5000 plays."""
+    rng = np.random.default_rng(seed)
+    K = len(mdp.ARMS)
+    out = {}
+    for name in ("eps_greedy", "ucb1", "thompson", "thompson_decay"):
+        counts = np.zeros((runs, K))
+        sums = np.zeros((runs, K))
+        regret = np.zeros(runs)
+        first = None
+        late = np.zeros(runs)
+        rows = np.arange(runs)
+        for t in range(1, T + 1):
+            arms = mdp.ARMS.copy()
+            if t > change:
+                arms[4] = new_best
+            gaps = arms.max() - arms
+            if name == "eps_greedy":
+                mean = np.where(counts > 0, sums / np.maximum(counts, 1e-300), np.inf)
+                explore = rng.random(runs) < eps
+                a = np.where(explore, rng.integers(0, K, runs), mean.argmax(1))
+            elif name == "ucb1":
+                if t <= K:
+                    a = np.full(runs, t - 1)
+                else:
+                    a = (sums / counts + np.sqrt(2 * math.log(t) / counts)).argmax(1)
+            else:
+                a = rng.beta(1 + sums, 1 + counts - sums).argmax(1)
+            reward = rng.random(runs) < arms[a]
+            if name == "thompson_decay":
+                counts *= decay
+                sums *= decay
+            counts[rows, a] += 1
+            sums[rows, a] += reward
+            regret += gaps[a]
+            if t == change:
+                first = regret.copy()
+            if t > T - 5000:
+                late += a == 3
+        out[name] = {"regret": float(regret.mean()), "first": float(first.mean()),
+                     "second": float((regret - first).mean()), "late_share": float(late.mean() / 5000)}
+    out["eps_floor"] = eps * (T - change) * float(np.mean(0.16 - np.array([0.10, 0.12, 0.14, 0.16, new_best])))
+    out["effective_memory"] = 1 / (1 - decay)
+    return out
+
+
+# ---------------------------------------------- Model-free RL [A]
+def eps_greedy_value(Q, eps: float, gamma: float = model_free.GAMMA) -> np.ndarray:
+    """Exact value of the epsilon-greedy policy with respect to a fixed table Q (ties split evenly) on the gridworld."""
+    P, R = mdp.gridworld()
+    pi = np.full((9, 4), eps / 4)
+    for s in range(9):
+        best = np.flatnonzero(np.isclose(Q[s], Q[s].max()))
+        pi[s, best] += (1 - eps) / len(best)
+    P_pi = sum(pi[:, a:a + 1] * P[a] for a in range(4))
+    r_pi = sum(pi[:, a] * R[a] for a in range(4))
+    live = model_free.LIVE
+    V = np.zeros(9)
+    V[live] = np.linalg.solve(np.eye(len(live)) - gamma * P_pi[np.ix_(live, live)], r_pi[live])
+    return V
+
+
+def model_free_a1(eps: float = 0.2) -> dict:
+    """The chapter's control experiment with epsilon = 0.2, and exact values from the start square: the greedy optimal
+    policy (what 'converged to the optimum' promises), the epsilon-greedy policy around Q* (what Q-learning actually
+    runs while learning) and the best epsilon-greedy policy (SARSA's target)."""
+    r = model_free.control_experiment(eps=eps)
+    q_star, q_eps = model_free.exact_q(0.0), model_free.exact_q(eps)
+    st = model_free.START
+    return {"q_learning": {k: r["q_learning"][k] for k in ("err_star", "err_eps", "trap_share", "mean_return")},
+            "sarsa": {k: r["sarsa"][k] for k in ("err_star", "err_eps", "trap_share", "mean_return")},
+            "v_greedy": float(q_star.max(1)[st]), "v_eps_qstar": float(eps_greedy_value(q_star, eps)[st]),
+            "v_eps_best": float(eps_greedy_value(q_eps, eps)[st])}
+
+
+def model_free_a2(checkpoints=(10, 30, 100, 300, 1000), runs: int = 100, alphas=(0.02, 0.1, "1/n"), seed: int = 0) -> dict:
+    """fig:model-free-rl:prediction with every episode starting at (2, 0): mean visits per episode of each live square,
+    and the error |V - V_pi| per square after the last checkpoint (mean over runs), plus the RMSE curves."""
+    exact = model_free.random_policy_value()
+    rng = np.random.default_rng(seed)
+    env = model_free.Grid(rng)
+    live = model_free.LIVE
+    keys = ["mc"] + [f"td{a}" for a in alphas]
+    curve = {k: np.zeros(len(checkpoints)) for k in keys}
+    final = {k: np.zeros(9) for k in keys}
+    visits = np.zeros(9)
+    for _ in range(runs):
+        V_mc, cnt = np.zeros(9), np.zeros(9)
+        V_td = {a: np.zeros(9) for a in alphas}
+        n_td = np.zeros(9)
+        k = 0
+        for n in range(1, checkpoints[-1] + 1):
+            ep = model_free.random_episode(env, model_free.START)
+            model_free.mc_update(V_mc, cnt, [(s, r) for s, r, _, _ in ep], model_free.GAMMA)
+            for s, r, s2, d in ep:
+                n_td[s] += 1
+                for a in alphas:
+                    model_free.td0_update(V_td[a], s, r, s2, d, 1 / n_td[s] if a == "1/n" else a, model_free.GAMMA)
+            if n == checkpoints[k]:
+                ests = {"mc": V_mc, **{f"td{a}": V_td[a] for a in alphas}}
+                for key, V in ests.items():
+                    curve[key][k] += float(np.sqrt(np.mean((V[live] - exact[live]) ** 2))) / runs
+                k += 1
+        visits += n_td / checkpoints[-1] / runs
+        for key, V in {"mc": V_mc, **{f"td{a}": V_td[a] for a in alphas}}.items():
+            final[key] += np.abs(V - exact) / runs
+    rare = min(live, key=lambda s: visits[s])
+    return {"visits": visits.tolist(), "rare": rare, "exact": exact.tolist(),
+            "curve": {k: v.tolist() for k, v in curve.items()}, "final": {k: v.tolist() for k, v in final.items()}}
+
+
+def projection_and_td(phi, gamma: float = 0.9) -> dict:
+    """Weighted RMS errors of the projection and of the TD fixed point for features phi on the (2, 12) inventory chain."""
+    P_pi, r_pi, V, d = model_free.inventory_chain(gamma)
+    D = np.diag(d)
+    w_proj = np.linalg.lstsq(np.sqrt(D) @ phi, np.sqrt(D) @ V, rcond=None)[0]
+    w_td = np.linalg.lstsq(phi.T @ D @ (phi - gamma * P_pi @ phi), phi.T @ D @ r_pi, rcond=None)[0]
+    err = lambda u: float(np.sqrt(d @ (phi @ u - V) ** 2))
+    return {"proj": err(w_proj), "td": err(w_td), "ratio": err(w_td) / err(w_proj), "params": phi.shape[1]}
+
+
+def model_free_a3(gamma: float = 0.9) -> dict:
+    """Polynomial features of degree 1, 2, 3 on s / 20, and indicators of the groups {0..4}, {5..9}, {10..14},
+    {15..19}, {20} (21 states, so the last group has one state), against the bound 1 / sqrt(1 - gamma^2)."""
+    out = {f"deg{k}": projection_and_td(model_free.features(degree=k), gamma) for k in (1, 2, 3)}
+    groups = np.arange(mdp.CAP + 1) // 5
+    out["groups"] = projection_and_td(np.eye(groups.max() + 1)[groups], gamma)
+    out["bound"] = 1 / math.sqrt(1 - gamma ** 2)
+    _, _, V, d = model_free.inventory_chain(gamma)
+    out["V_scale"] = float(np.sqrt(d @ V ** 2))
+    out["mass_20"] = float(d[20])
+    return out
+
+
+# ---------------------------------------------- Deep RL [A]
+def dqn_trace(variant: str = "no_replay", steps: int = 20_000, seed: int = 0, n: int = 5, gamma: float = 0.9,
+              buffer: int = 10_000, batch: int = 64, target_every: int = 500, eps: float = 0.2, lr: float = 1e-3,
+              window: int = 2000) -> dict:
+    """deep_rl.dqn_experiment, line for line (same random draws, same final network), that also records the mean
+    training loss and the exact value of the greedy policy (mean over live squares) after every `window` steps."""
+    import torch
+    from torch import nn
+    P, R, terminal = deep_rl.grid(n)
+    live = [s for s in range(n * n) if s not in terminal]
+    coords = torch.tensor([[s // n / (n - 1), s % n / (n - 1)] for s in range(n * n)], dtype=torch.float32)
+    rng = np.random.default_rng(seed)
+    losses, trace = [], []
+    with deep_rl.one_thread():
+        torch.manual_seed(seed)
+        net = nn.Sequential(nn.Linear(2, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 4))
+        target = nn.Sequential(nn.Linear(2, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 4))
+        target.load_state_dict(net.state_dict())
+        opt = torch.optim.Adam(net.parameters(), lr=lr)
+        mem = np.zeros((buffer, 5))
+        filled, pos = 0, 0
+        s = live[int(rng.integers(len(live)))]
+        for t in range(steps):
+            if rng.random() < eps:
+                a = int(rng.integers(4))
+            else:
+                with torch.no_grad():
+                    a = int(net(coords[s][None]).argmax())
+            s2, r, done = deep_rl.sample_step(P, R, s, a, rng, n, terminal)
+            mem[pos] = (s, a, r, s2, done)
+            pos, filled = (pos + 1) % buffer, min(filled + 1, buffer)
+            if variant == "no_replay":
+                idx = np.array([(pos - 1) % buffer])
+            elif filled >= batch:
+                idx = rng.integers(0, filled, batch)
+            else:
+                idx = None
+            if idx is not None:
+                b = mem[idx]
+                tb = (coords[b[:, 0].astype(int)], torch.tensor(b[:, 1], dtype=torch.long),
+                      torch.tensor(b[:, 2], dtype=torch.float32), coords[b[:, 3].astype(int)],
+                      torch.tensor(b[:, 4], dtype=torch.float32))
+                loss = deep_rl.dqn_loss(net, net if variant == "no_target" else target, tb, gamma)
+                opt.zero_grad()
+                loss.backward()
+                opt.step()
+                losses.append(float(loss))
+            if (t + 1) % target_every == 0:
+                target.load_state_dict(net.state_dict())
+            if (t + 1) % window == 0:
+                with torch.no_grad():
+                    Q = net(coords).numpy().astype(float)
+                trace.append((t + 1, float(np.mean(losses[-window:])),
+                              float(mdp.evaluate(P, R, Q.argmax(1), gamma)[live].mean())))
+            s = live[int(rng.integers(len(live)))] if done else s2
+    V_star, _, _ = mdp.value_iteration(P, R, gamma)
+    return {"trace": trace, "optimal": float(V_star[live].mean())}
+
+
+def deep_rl_a1(seeds=(0, 1, 2, 3, 4)) -> dict:
+    """Loss and greedy-policy value over training for DQN and the no-replay variant (5 seeds each)."""
+    out = {}
+    for v in ("dqn", "no_replay"):
+        runs = [dqn_trace(v, seed=k) for k in seeds]
+        tr = np.array([[row[1:] for row in r["trace"]] for r in runs])          # seeds x windows x (loss, value)
+        out[v] = {"loss": tr[:, :, 0].mean(0).tolist(), "value": tr[:, :, 1].mean(0).tolist(),
+                  "final_values": tr[:, -1, 1].tolist(), "loss_by_seed": tr[:, :, 0].tolist(),
+                  "value_by_seed": tr[:, :, 1].tolist()}
+    out["steps"] = [row[0] for row in runs[0]["trace"]]
+    out["optimal"] = runs[0]["optimal"]
+    return out
+
+
+def reinforce_learned_baseline(episodes: int = 4000, seed: int = 0, gamma: float = 0.9, theta_seed: int = 3,
+                               alpha: float = 0.05) -> dict:
+    """The REINFORCE experiment of the chapter (same policy, same episodes) with a baseline learned by TD(0) during the
+    run. 'before': each episode's gradient uses the baseline learned from earlier episodes only (a function of the
+    state given the past, so unbiased); 'after': the baseline is first updated on the same episode (it now depends on
+    the episode's returns, so it can bias the estimate). Also the plain and exact-V baselines on the same episodes."""
+    theta = np.random.default_rng(theta_seed).normal(0, 0.5, (9, 4))
+    theta[[2, 5]] = 0.0
+    J, g_exact, V = deep_rl.exact_policy_gradient(theta, gamma)
+    pi = deep_rl.softmax_rows(theta)
+    rng = np.random.default_rng(seed)
+    env = model_free.Grid(rng)
+    Vb = np.zeros(9)
+    est = {"plain": [], "exact": [], "before": [], "after": []}
+    for _ in range(episodes):
+        s, ep, trans = 6, [], []
+        while s not in (2, 5):
+            a = int(rng.choice(4, p=pi[s]))
+            s2, r, done = env.step(s, a)
+            ep.append((s, a, r))
+            trans.append((s, r, s2, done))
+            s = s2
+        est["plain"].append(deep_rl.reinforce_gradient(theta, ep, gamma))
+        est["exact"].append(deep_rl.reinforce_gradient(theta, ep, gamma, V))
+        est["before"].append(deep_rl.reinforce_gradient(theta, ep, gamma, Vb.copy()))
+        for s_, r_, s2_, d_ in trans:
+            model_free.td0_update(Vb, s_, r_, s2_, d_, alpha, gamma)
+        est["after"].append(deep_rl.reinforce_gradient(theta, ep, gamma, Vb.copy()))
+    norm = float(np.linalg.norm(g_exact))
+    out = {"grad_norm": norm, "baseline_final_err": float(np.abs(Vb - V)[[0, 1, 3, 4, 6, 7, 8]].max())}
+    for k, v in est.items():
+        v = np.array(v)
+        var = float(v.var(0, ddof=1).sum())
+        out[k] = {"variance": var, "rel_err_mean": float(np.linalg.norm(v.mean(0) - g_exact) / norm),
+                  "rel_err_predicted": math.sqrt(var / episodes) / norm}
+        if k in ("before", "after"):
+            late = v[episodes // 2:]
+            out[k]["variance_late"] = float(late.var(0, ddof=1).sum())
+    return out
+
+
+def bandit_kl_stop(iterations: int = 60, batch: int = 32, epochs: int = 10, lr: float = 0.5, kl_max: float = 0.02,
+                   runs: int = 300, seed: int = 0) -> dict:
+    """deep_rl.bandit_policy_experiment's "pg_epochs" variant (10 unclipped steps on each batch, same random draws) with
+    early stopping: after each step, stop the remaining steps of that batch when KL(old || new) exceeds kl_max."""
+    rng = np.random.default_rng(seed)
+    best = deep_rl.BANDIT.argmax()
+    finals, wrong, kls, used = [], 0, [], []
+    for _ in range(runs):
+        th = np.zeros(3)
+        for _ in range(iterations):
+            p_old = np.exp(th - th.max())
+            p_old /= p_old.sum()
+            a = rng.choice(3, size=batch, p=p_old)
+            r = (rng.random(batch) < deep_rl.BANDIT[a]).astype(float)
+            adv = r - r.mean()
+            k = 0
+            for k in range(1, epochs + 1):
+                p = np.exp(th - th.max())
+                p /= p.sum()
+                ratio = p[a] / p_old[a]
+                g = np.zeros(3)
+                for i in range(batch):
+                    dlog = -p.copy()
+                    dlog[a[i]] += 1.0
+                    g += ratio[i] * adv[i] * dlog
+                th = th + lr * g / batch
+                p_new = np.exp(th - th.max())
+                p_new /= p_new.sum()
+                if np.sum(p_old * np.log(p_old / p_new)) > kl_max:
+                    break
+            used.append(k)
+            p_new = np.exp(th - th.max())
+            p_new /= p_new.sum()
+            kls.append(float(np.sum(p_old * np.log(p_old / p_new))))
+        p = np.exp(th - th.max())
+        p /= p.sum()
+        finals.append(float(p @ deep_rl.BANDIT))
+        wrong += int(p.argmax() != best)
+    return {"final": float(np.mean(finals)), "wrong": wrong / runs, "kl": float(np.mean(kls)),
+            "kl_max": float(np.max(kls)), "steps": float(np.mean(used))}
+
+
+def deep_rl_a3(lrs=(1.0, 2.0, 4.0), runs: int = 300) -> dict:
+    """KL early stopping against PPO and the unclipped 10-step variant at the three step sizes of tab:deep-rl:ppo."""
+    return {lr: {"kl_stop": bandit_kl_stop(lr=lr, runs=runs),
+                 "ppo": deep_rl.bandit_policy_experiment("ppo", lr=lr, runs=runs),
+                 "pg_epochs": deep_rl.bandit_policy_experiment("pg_epochs", lr=lr, runs=runs)} for lr in lrs}
+
+
+def inventory_model_check(R, gamma: float = 0.99, n: int = 4000, horizon: int = 1500, seed: int = 0) -> dict:
+    """The test of exercise mdp-dp:a1: exact values from an empty shelf under the reward table R, against an
+    independent simulation that charges revenue on units sold, for the (3, 14) policy, the 'order up to the mean'
+    policy and 'never order'. Returns the z-score of each policy (never order: the exact value itself, which must be 0)."""
+    P, _ = mdp.inventory()
+    out = {}
+    for name, pol in (("optimal", mdp.order_up_to(3, 14)), ("mean_up", mdp.order_up_to(int(mdp.LAM) - 1, int(mdp.LAM)))):
+        sim, se = simulate_inventory_stats(pol, gamma, n, horizon, seed)
+        out[name] = (float(mdp.evaluate(P, R, pol, gamma)[0]) - sim) / se
+    out["never"] = float(mdp.evaluate(P, R, np.zeros(mdp.CAP + 1, int), gamma)[0])
+    return out

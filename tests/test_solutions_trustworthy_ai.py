@@ -327,5 +327,268 @@ class TestAdvancedTrustworthy(Printed):
         self.quoted("governance", "các ngưỡng xác suất mỗi năm $\\num{0.01}$, $\\num{0.05}$, $\\num{0.2}$, $\\num{0.5}$")
 
 
+
+# ================================================================ [A] exercises
+if S is not None:
+    from aiguide import interpret as _interp
+    from aiguide.refplatform import reference_numbers
+    SM_interp = memo_module(_interp)
+else:  # pragma: no cover
+    reference_numbers = lambda f: f
+
+
+@unittest.skipIf(S is None, "needs numpy, scipy and torch")
+class TestApplicationTrustworthy(Printed):
+    def quoted(self, chapter, token):
+        self.assertIn(token, CHAPTERS[chapter], f"{token} no longer in chapter {chapter}")
+
+    def ints(self, *values):
+        for v in values:
+            for lang, text in TEX.items():
+                self.assertIn(f"${v}$", text, f"${v}$ missing from {lang}.tex")
+
+    @reference_numbers
+    def test_interpretability_a1_customer(self):
+        from aiguide import interpret
+        r = SM.interpretability_a1()
+        self.num(r["p"], "0.085")
+        self.num(r["base_p"], "0.080")
+        self.num(r["break_even"], "0.139")
+        self.num(100 * r["share_above"], "65.3")
+        self.num(r["true_p"], "0.111")
+        for t, s in ((18, "0.174"), (24, "0.037"), (27, "0.097"), (30, "0.085"), (33, "0.025")):
+            self.num(r["curve"][t], s)
+        self.assertEqual(r["boot_positive"], 4)
+        self.num(min(r["boot_phi"]), "-0.659")
+        self.num(max(r["boot_phi"]), "0.920")
+        self.num(r["logistic_tenure"], "-0.343")
+        c = SM_interp.customer_explanation()
+        self.num(c["phi"][0], "0.199")
+        self.num(c["phi"][1], "0.545")
+        self.num(c["truth"][0], "-0.351")
+        self.num(c["fx"] - c["base"], "0.058")
+        self.quoted("interpretability", "\\num{+0.545}")
+
+    @reference_numbers
+    def test_interpretability_a2_ale(self):
+        r = SM.interpretability_a2()
+        self.num(r["pd1"], "0.852")
+        self.num(r["ale1"], "0.948")
+        self.num(r["pd2"], "0.125")
+        self.num(r["ale2"], "0.074")
+        self.num(r["pd1_rms"], "0.158")
+        self.num(r["ale1_rms"], "0.100")
+        self.num(r["ale_sum"], "1.022")
+        self.num(100 * r["off_top"], "88.9")
+        self.num(r["r2"], "0.875")
+        self.assertEqual(r["pd_below_ale"], 5)
+
+    @reference_numbers
+    def test_interpretability_a3_cqr(self):
+        r = SM.interpretability_a3()
+        self.assertEqual(r["n_scores"], 896)
+        self.num(100 * r["raw"]["coverage"], "75.3")
+        self.num(100 * r["raw"]["coverage_slow"], "37.5")
+        self.assertEqual(f"{r['fixed']['q']:.1e}", "3.1e-06")
+        for lang, text in TEX.items():
+            self.assertIn("\\num{3.1e-6}", text)
+        self.assertEqual(r["fixed"]["q"], r["slow_lo"])
+        self.num(100 * r["atom_share"], "5.8")
+        for k in ("fixed", "rolling"):
+            self.num(100 * r[k]["coverage"], "82.3")
+            self.num(100 * r[k]["coverage_slow"], "92.9")
+            self.num(100 * r[k]["coverage_rest"], "80.7")
+        self.assertEqual(r["rolling"]["q_min"], r["rolling"]["q_max"])
+        self.num(r["fixed"]["width"], "37.6")
+        self.num(100 * r["cal_coverage"], "81.7")
+
+    def test_fairness_a1_audit(self):
+        r = S.fairness_ethics_a1()
+        b = r["rows"]
+        self.num(b[0.8]["recorded_ppv"] * 100, "74.5")
+        self.num(r["ppv_a"], "0.915")
+        self.num(b[0.8]["true_ppv"], "0.884")
+        self.num(r["base_recorded_b"], "0.410")
+        self.num(r["base_true_b"], "0.487")
+        self.num(b[0.8]["rate"], "0.207")
+        for t, rate, rec, prof in ((0.85, "0.157", "0.783", "0.094"), (0.9, "0.100", "0.804", "0.073"),
+                                   (0.95, "0.045", "0.825", "0.038")):
+            self.num(b[t]["rate"], rate)
+            self.num(b[t]["expected_recorded"], rec)
+            self.num(b[t]["profit_b"], prof)
+            self.assertLess(b[t]["expected_recorded"], 0.85)
+        self.num(b[0.8]["profit_b"], "0.101")
+        self.num(b[0.85]["true_ppv"], "0.910")
+        self.assertAlmostEqual(1 - b[0.85]["rate"] / b[0.8]["rate"], 0.25, delta=0.02)
+
+    @reference_numbers
+    def test_fairness_a2_equalized_odds(self):
+        r = SM.fairness_ethics_a2()
+        tl, rec, op = r["true"], r["recorded"], r["opportunity"]
+        self.num(tl["profit"], "0.1734")
+        self.num(rec["profit"], "0.1414")
+        self.num(op["profit"], "0.1881")
+        self.num(tl["true"][0]["tpr"], "0.459")
+        self.num(tl["true"][1]["tpr"], "0.448")
+        self.num(tl["fpr_true"][0], "0.074")
+        self.num(tl["fpr_true"][1], "0.068")
+        self.num(100 * tl["rules"][0][0], "12.9")
+        self.num(rec["true"][0]["tpr"], "0.474")
+        self.num(rec["true"][1]["tpr"], "0.454")
+        self.num(rec["fpr_true"][0], "0.109")
+        self.num(rec["fpr_true"][1], "0.070")
+        self.num(op["true"][0]["tpr"], "0.463")
+        self.num(op["true"][1]["tpr"], "0.452")
+        self.num(op["fpr_true"][0], "0.060")
+        self.num(op["fpr_true"][1], "0.069")
+        self.assertLess(tl["profit"], op["profit"])
+
+    @reference_numbers
+    def test_fairness_a3_flip(self):
+        r = SM.fairness_ethics_a3()
+        self.assertEqual(r["closest_flip"], 0.15)
+        self.num(r["optimal_rate_b"], "0.207")
+        self.num(r["optimal_tpr_b"], "0.376")
+        rows = r["rows"]
+        table = {"unaware": ("0.210", "0.185", "0.167", "0.152", "0.133", "0.118", "0.106"),
+                 "reweighed": ("0.256", "0.236", "0.222", "0.212", "0.200", "0.192", "0.181")}
+        tprs = {"unaware": ("0.381", "0.340", "0.311", "0.284", "0.251", "0.225", "0.202"),
+                "reweighed": ("0.452", "0.421", "0.399", "0.382", "0.364", "0.350", "0.334")}
+        for i, fl in enumerate(sorted(rows)):
+            for m in table:
+                self.num(rows[fl][m]["rate_b"], table[m][i])
+                self.num(rows[fl][m]["tpr_b"], tprs[m][i])
+            self.num(rows[fl]["true_label"]["rate_b"], "0.210")
+        self.num(rows[0.0]["w_b1"], "1.249")
+        self.num(rows[0.3]["w_b1"], "1.703")
+        self.num(rows[0.0]["reweighed"]["rate_a"], "0.398")
+        self.num(rows[0.0]["true_label"]["rate_a"], "0.423")
+        for v in ("0.05", "0.25", "0.3"):
+            self.num(float(v), v)
+
+    @reference_numbers
+    def test_ai_security_a1_adversarial_training(self):
+        r = SM.ai_security_a1()
+        s, a = r["standard"], r["adversarial"]
+        for e, sf, sp, af, ap in ((0.01, "0.979", "0.970", "1.000", "1.000"), (0.02, "0.672", "0.281", "0.991", "0.984"),
+                                  (0.04, "0.079", "0.001", "0.853", "0.530")):
+            self.num(s[e]["fgsm"], sf)
+            self.num(s[e]["pgd"], sp)
+            self.num(a[e]["fgsm"], af)
+            self.num(a[e]["pgd"], ap)
+        self.assertEqual(a[0.0]["fgsm"], 1.0)
+        self.quoted("ai-security", "\\num{0.281}")
+
+    @reference_numbers
+    def test_ai_security_a2_backdoor_cam(self):
+        r = SM.ai_security_a2()
+        p, c = r["poisoned"], r["clean"]
+        self.num(p["attack"], "0.944")
+        self.assertEqual(p["corner_good"], 1.0)
+        self.num(100 * p["corner_defect"], "2.0")
+        self.num(100 * p["corner_clean_defect"], "1.2")
+        self.num(100 * p["on_defect_clean"], "76.4")
+        self.num(100 * c["corner_defect"], "52.8")
+        self.assertEqual(c["attack"], 0.0)
+        self.assertEqual(p["positions"], 100)
+        self.assertEqual(p["best_pos"], (1, 1))
+        self.num(p["best_flip"], "0.944")
+        self.num(p["second_flip"], "0.018")
+        self.assertEqual(c["best_flip"], 0.0)
+        self.assertEqual(round(c["corner_defect"] * 496), c["corner_defect"] * 496)
+        self.ints(496, 100)
+
+    @reference_numbers
+    def test_ai_security_a3_rate_limit(self):
+        r = SM.ai_security_a3()
+        self.num(r["median"][150], "0.884")
+        self.num(r["median"][200], "0.920")
+        self.num(r["median"][300], "0.957")
+        self.assertEqual(r["need"], 300)
+        self.assertEqual(r["daily"], 2000)
+        self.num(r["hours"], "3.6")
+        self.num(24 * 200 / 2000, "2.4")
+        self.assertEqual(r["one_key_days"], 3)
+        self.num(2000, "2000")
+        self.quoted("ai-security", "200: \\num{0.944}")
+
+    def test_privacy_a1_ldiversity(self):
+        r = S.privacy_a1()
+        self.assertEqual(r["pareto"], [(72, 1300)])
+        g = r["grid"]
+        self.assertEqual(g[(72, 1300)]["classes"], 12)
+        self.assertEqual(g[(72, 1300)]["k"], 76)
+        self.assertEqual(g[(72, 700)]["k"], 1)
+        self.num(100 * g[(72, 700)]["bad_share"], "0.12")
+        self.assertEqual(g[(36, 1300)]["k"], 11)
+        self.num(100 * g[(36, 1300)]["bad_share"], "0.64")
+        self.num(r["auc"][(72, 1300)], "0.677")
+        self.num(r["auc_full"], "0.690")
+        self.ints(76, 12, "k = 11")
+
+    def test_privacy_a2_dp_membership(self):
+        r = S.privacy_a2()
+        self.num(r[1.0]["sigma"], "69.30")
+        self.num(r[8.0]["sigma"], "9.76")
+        for eps, att, acc in ((1.0, "0.490", "0.649"), (8.0, "0.489", "0.714"), (math.inf, "0.488", "0.716")):
+            self.num(r[eps]["attack_auc"], att)
+            self.num(r[eps]["test_auc"], acc)
+            self.assertLess(r[eps]["attack_max"], r[eps]["bound"])
+        self.num(r[1.0]["bound"], "0.731")
+        self.num(r[8.0]["bound"], "0.9997")
+        self.num(max(r[e]["attack_max"] for e in r), "0.504")
+        self.num(r[math.inf]["test_auc"] - r[1.0]["test_auc"], "0.067")
+        self.assertAlmostEqual(S.dp_auc_bound(1.0, 0.0), math.e / (1 + math.e), places=8)
+
+    def test_privacy_a3_scaling_leak(self):
+        r = S.privacy_a3()
+        self.assertEqual(r["n"], 3500)
+        self.num(r["mean"], "214.95")
+        self.num(r["sd"], "106.55")
+        self.assertLess(r["err_mean"], 1e-10)
+        self.assertLess(r["err_sd"], 1e-10)
+        self.assertLess(r["max_spend"], 1300)
+        self.num(r["dp_scale"], "13000")
+        self.num(r["dp_attack_sd"], "18385")
+        self.num(r["dp_mean_sd"], "5.25")
+        self.num(3500, "3500")
+        self.num(1300, "1300")
+
+    def test_governance_a1_deadlines(self):
+        r = S.governance_a1()
+        self.assertEqual(r, {"finance": "01/09/2027", "other": "01/03/2027"})
+        for lang, text in TEX.items():
+            self.assertIn("01/09/2027", text)
+            self.assertIn("01/03/2027", text)
+
+    def test_governance_a2_register(self):
+        r = S.governance_a2()
+        names = r["names"]
+        gap, inj, drift, back, api = names[4], names[2], names[0], names[3], names[5]
+        self.assertTrue(gap.startswith("Chênh lệch") and api.startswith("Vượt chi phí"))
+        lg, un = r["log"], r["uniform"]
+        for d, (a, b, c, e) in ((lg, ("70.0", "23.8", "5.3", "0.9")), (un, ("72.6", "23.1", "3.9", "0.4"))):
+            self.num(100 * d["top"][gap], a)
+            self.num(100 * d["top"][inj], b)
+            self.num(100 * d["top"][drift], c)
+            self.num(100 * d["top"][back], e)
+        self.assertEqual(sum(v == 0 for v in lg["top"].values()), 4)
+        self.assertEqual(lg["rank_range"][gap], (1, 3))
+        self.assertEqual(lg["rank_range"][api], (6, 8))
+        self.assertEqual(lg["rank_range"][back], (2, 5))
+        self.num(100 * lg["keep"][api], "74.4")
+        middle = [lg["keep"][n] for n in names if n not in (gap, api)]
+        self.num(100 * min(middle), "44")
+        self.num(100 * max(middle), "51")
+        self.num(450 / 300, "1.5")
+
+    def test_governance_a3_model_card(self):
+        r = S.governance_a3()
+        self.num(r["auc"], "0.6900")
+        self.num(r["sd"], "0.019")
+        self.num(r["z"], "1.06")
+        self.num(0.02, "0.02")
+
+
 if __name__ == "__main__":
     unittest.main()

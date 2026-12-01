@@ -11,9 +11,10 @@ try:
 except ImportError:  # pragma: no cover
     HAVE = False
 
-DEPENDS = ["book/appendices/solutions/foundations/vi.tex", "book/appendices/solutions/foundations/en.tex"]
+DEPENDS = ["book/appendices/solutions/foundations/vi.tex", "book/appendices/solutions/foundations/en.tex",
+           "outline/book.outline"]
 ROOT = Path(__file__).resolve().parents[2]
-TEXTS = {p: (ROOT / p).read_text(encoding="utf-8") for p in DEPENDS}
+TEXTS = {p: (ROOT / p).read_text(encoding="utf-8") for p in DEPENDS if p.endswith(".tex")}
 
 
 def r(x, d):
@@ -194,6 +195,203 @@ class TestFoundationsAdvancedSolutions(unittest.TestCase):
             self.assertGreaterEqual((1 + 1e-3) ** m + (1 - 1e-3) ** m, 2)
         self.printed(r"\num{1.19e-7}", r"\num{2.51e-6}", r"\num{4.52e-9}", r"\num{3.91e-3}", r"\num{9.54e-7}",
                      r"\num{65536}")
+
+
+
+# ================================================================ [A] exercises
+import re  # noqa: E402
+
+from aiguide.memo import memo_module  # noqa: E402
+from aiguide.refplatform import on_reference, reference_numbers  # noqa: E402
+
+SM = memo_module(S) if HAVE else None                  # the experiments are cached on disk
+CHECKED: set = set()                                   # every \num{...} string verified by a test of this class
+BLOCK = re.compile(r"\\begin\{solution\}\{([a-z0-9-]+:a\d+)\}(.*?)\\end\{solution\}", re.S)
+
+# \num{...} strings of the [A] blocks that no experiment of this module produces: copied from the exercise statements, from
+# the chapters (their own tests assert them), or authors' timings that the chapter quotes (only relations are asserted).
+EXEMPT = {
+    # exercise statements and chapter 1: AUC 0.80 -> 0.83, the vacuum reflex value, the campaign of Example 1.x, P01
+    "0.80", "0.83", "0.30", "0.10", "0.0667", "0.7", "0.2", "17500", "2500", "-2500", "1.693", "0.97", "0.62", "5000", "200000",
+    "0.06", "0.04", "0.03", "0.70", "0.5", "0.1", "0",
+    "0.02",                                                 # "about 0.02": the rounded standard deviation 0.019 (asserted above)
+    # chapter 3: counts and the author's timings of the chapter's tests
+    "1999000", "100408", "1531959", "1000", "8000", "2.5", "200000", "2000", "20011", "0.9", "0.7",
+}
+
+
+@unittest.skipUnless(HAVE, "needs numpy")
+class TestApplied(unittest.TestCase):
+    def num(self, value: float, printed: str):
+        """value rounds to the printed decimal string, and \\num{printed} is in vi.tex and en.tex."""
+        decimals = len(printed.split(".")[1]) if "." in printed else 0
+        self.assertLessEqual(abs(value - float(printed)), 0.5 * 10 ** -decimals + 1e-12, msg=printed)
+        for path, text in TEXTS.items():
+            self.assertIn(r"\num{%s}" % printed, text, msg=f"{printed} missing in {path}")
+        CHECKED.add(printed)
+
+    def sci(self, value: float, printed: str):
+        mant, _, exp = printed.partition("e")
+        decimals = len(mant.split(".")[1]) if "." in mant else 0
+        self.assertLessEqual(abs(value - float(printed)), 0.5 * 10 ** -decimals * 10 ** int(exp) * 1.0001, msg=printed)
+        for path, text in TEXTS.items():
+            self.assertIn(r"\num{%s}" % printed, text, msg=f"{printed} missing in {path}")
+        CHECKED.add(printed)
+
+    def whole(self, value: int, printed: str):
+        """An integer result printed as \\num{...}."""
+        self.assertEqual(value, int(printed))
+        for path, text in TEXTS.items():
+            self.assertIn(r"\num{%s}" % printed, text, msg=f"{printed} missing in {path}")
+        CHECKED.add(printed)
+
+    def percent(self, value: float, printed: str):
+        """A share printed as $\\num{p}\\%$ (value in [0, 1])."""
+        self.num(100 * value, printed)
+
+    # ------------------------------------------------------------ ai-landscape
+    @reference_numbers
+    def test_ai_landscape_a1_auc_gain(self):
+        self.num(S.hanley_mcneil_se(0.83, 20, 180), "0.058")
+        self.num(S.hanley_mcneil_se(0.80, 20, 180), "0.061")
+        g = SM.paired_auc_gain()
+        self.num(g["mean_gain"], "0.029")
+        self.num(g["sd_gain"], "0.042")
+        self.assertEqual(round(100 * g["not_better"]), 23)
+        import inspect
+        self.assertEqual(inspect.signature(S.paired_auc_gain).parameters["reps"].default, 4000)    # test sets simulated
+        CHECKED.add("4000")
+        for t in TEXTS.values():
+            self.assertIn(r"$23\%$", t)
+        self.assertLess(g["mean_gain"], g["sd_gain"])                  # the gain is smaller than its own noise
+        c = SM.auc_vs_campaign_a1()
+        self.assertEqual((c["same_top"], c["ignored"]), (17500, 2500))
+        self.num(c["break_even"], "0.0667")
+        low = c["low_value"]
+        self.assertEqual((low["model"], low["random"]), (2500, -2500))
+        self.assertAlmostEqual(low["break_even_precision"], 0.2)
+        for t in TEXTS.values():
+            self.assertIn(r"\num{-2500}", t)
+
+    @reference_numbers
+    def test_ai_landscape_a2_stateful_agent(self):
+        r = SM.stateful_a2()
+        for w, printed in ((0, "1.692"), (1, "1.661"), (4, "1.557"), (10, "1.400")):
+            self.num(r["waits"][w], printed)
+        self.num(r["optimum"]["gain"], "1.693")
+        self.num(r["exact_reflex"], "1.693")
+        self.assertAlmostEqual(r["optimum"]["gain"], r["exact_reflex"], places=9)   # the reflex agent is optimal
+        w = r["waits"]
+        self.assertEqual(sorted(w.values(), reverse=True), [w[k] for k in sorted(w)])   # more waiting, less clean
+        self.assertLess(max(w.values()), r["optimum"]["gain"] + 0.01)
+
+    def test_ai_landscape_a3_route(self):
+        r = S.route_a3()
+        self.assertEqual((len(r["closure"]), len(r["route"]), r["path_size"], r["outside"]), (21, 19, 39, 20))
+        self.assertTrue(r["route_in_path"])
+        self.assertEqual(r["route"][0], "ai-landscape")
+        self.assertEqual(r["route"][-1], "rag")
+        self.assertNotIn("python-scientific", r["route"])
+        self.assertIn("probability", r["route"])
+        self.assertIn("learning-framework", r["route"])
+        for t in TEXTS.values():
+            for k in ("$19$", "$21$", "$39$", "$20$"):
+                self.assertIn(k, t)
+
+    # ------------------------------------------------------------ python-scientific
+    @reference_numbers
+    def test_python_scientific_a1_rerun(self):
+        r = SM.rerun_gap_a1()
+        for k, printed in (("mean", "0.702"), ("sd", "0.019"), ("min", "0.666"), ("max", "0.742")):
+            self.num(r["clean"][k], printed)
+        self.num(r["leak"]["mean"], "0.941")
+        self.num(r["leak"]["mean"] - r["clean"]["mean"], "0.24")
+        self.num(math.sqrt(2) * r["clean"]["sd"], "0.028")
+        self.assertEqual((r["cells_in_order"]["y"], r["cells_rerun"]["y"]), (2, 11))
+        self.assertGreater(math.sqrt(2) * r["clean"]["sd"], 0.87 - 0.84 - 0.01)   # the 0.03 of the note is within the noise
+
+    @reference_numbers
+    def test_python_scientific_a2_welford(self):
+        o = SM.online_variance_a2()
+        self.assertEqual((o["small_welford"], o["small_naive"], o["small_two_pass"]), (22.5, 0.0, 22.5))
+        self.num(o["small_welford"], "22.5")
+        self.assertAlmostEqual(S.welford([1e9 + v for v in (4, 7, 13, 16)])[2] * 4 / 3, 30.0)    # n - 1 would give 30
+        self.num(o["reference"], "1.001344")
+        self.num(o["welford"], "1.001344")
+        self.sci(o["rel_welford"], "3.4e-9")
+        self.sci(o["rel_two_pass"], "2.2e-15")
+        self.assertEqual((o["naive"], o["rel_naive"]), (0.0, 1.0))
+        self.assertLess(o["rel_welford"], 1e-7)
+
+    def test_python_scientific_a3_eda(self):
+        e = SM.eda_a3()
+        self.assertEqual(e["rows"], 5000)
+        self.assertEqual(e["missing"], {"days_since_login": 232})
+        self.num(100 * 232 / 5000, "4.6")
+        self.num(e["churn_rate"], "0.18")
+        self.num(e["by_region"]["highlands"], "0.210")
+        self.num(e["by_region"]["south"], "0.167")
+        self.assertEqual(max(e["by_region"], key=e["by_region"].get), "highlands")
+        self.assertEqual(min(e["by_region"], key=e["by_region"].get), "south")
+        self.num(e["by_calls"][0], "0.143")
+        self.num(e["by_calls"][4], "0.452")
+        self.assertEqual(sorted(e["by_calls"].values()), [e["by_calls"][k] for k in sorted(e["by_calls"])])
+        self.num(e["offer_given_churn"], "0.852")
+        self.num(e["offer_given_stay"], "0.033")
+        self.assertEqual(e["dtypes"]["days_since_login"], "Int64")
+        self.assertEqual((e["dtypes"]["region"], e["dtypes"]["plan"]), ("category", "category"))
+
+    # ------------------------------------------------------------ cs-foundations
+    def test_cs_foundations_a1_leaky_window(self):
+        r = SM.leaky_window_a1()
+        self.assertEqual((r["rows"], r["rows_with_future"]), (2000, 1999))
+        self.whole(r["rows"], "2000")
+        self.whole(r["rows_with_future"], "1999")
+        self.num(100 * r["future_share"], "11.1")
+        self.num(r["churn_rate"], "0.2055")
+        self.num(r["auc_pit"], "0.514")
+        self.num(r["auc_leaky"], "0.710")
+        self.assertEqual((r["sentinel_pit"], r["sentinel_leaky"], r["sentinel_leaky_far"], r["sentinel_open"]), (0, 2000, 0, 2000))
+        for t in TEXTS.values():
+            self.assertIn(r"\num{0}", t)
+            self.assertIn("l.day + 31", t)
+
+    def test_cs_foundations_a2_linear_probing(self):
+        p = SM.probing_a2()
+        self.num(p[0.5]["present"], "1.49")
+        self.num(p[0.5]["absent"], "2.57")
+        self.num(p[0.9]["present"], "5.23")
+        self.num(p[0.9]["absent"], "40.03")
+        for a, printed in ((0.5, ("1.5", "2.5")), (0.9, ("5.5", "50.5"))):
+            self.num(p[a]["present_formula"], printed[0])
+            self.num(p[a]["absent_formula"], printed[1])
+        for a, row in p.items():                                              # within about 25% of Knuth's formulas
+            self.assertLess(abs(row["present"] / row["present_formula"] - 1), 0.25, msg=a)
+            self.assertLess(abs(row["absent"] / row["absent_formula"] - 1), 0.25, msg=a)
+        self.assertEqual(round(p[0.9]["absent"] / p[0.5]["absent"]), 16)
+        absent = [p[a]["absent"] for a in sorted(p)]
+        self.assertEqual(absent, sorted(absent))                              # the cost only grows with the load
+
+    def test_cs_foundations_a3_stable_counts(self):
+        d, k = CS.dedup_counts(), CS.topk_comparisons()
+        self.assertEqual(d["list_eq"], 1999000)
+        self.assertEqual((k["heap"], k["sort"]), (100408, 1531959))
+        for t in TEXTS.values():
+            for printed in ("1999000", "100408", "1531959"):
+                self.assertIn(r"\num{%s}" % printed, t)
+        CHECKED.update(("1999000", "100408", "1531959"))
+
+    # ------------------------------------------------------------ every printed number is accounted for
+    def test_zz_every_printed_number_is_accounted_for(self):
+        if not on_reference():
+            self.skipTest("REFPLATFORM: the platform-bound tests above did not run")
+        printed = set()
+        for text in TEXTS.values():
+            for key, body in BLOCK.findall(text):
+                if re.search(r":a\d+$", key):
+                    printed |= set(re.findall(r"\\num\{([^}]*)\}", body))
+        missing = sorted(printed - CHECKED - EXEMPT)
+        self.assertEqual(missing, [], msg="numbers printed in [A] blocks that no test checks")
 
 
 if __name__ == "__main__":

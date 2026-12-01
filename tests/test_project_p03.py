@@ -38,7 +38,7 @@ def printed(test, *strings):
 def cell(values, scale, fmt):
     a = scale * np.asarray(values)
     f = lambda v: rf"\num{{{v:{fmt}}}}"
-    return f"{f(a.mean())} ({f(a.min())}--{f(a.max())})"
+    return f"{f(a.mean())} ({f(a.min())}-{f(a.max())})"
 
 
 @unittest.skipUnless(HAVE, "needs numpy, scikit-learn and torch")

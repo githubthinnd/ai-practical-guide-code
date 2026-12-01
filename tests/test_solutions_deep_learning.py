@@ -405,3 +405,371 @@ class TestNGenerativeModels(Printed):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ================================================================ [A] exercises
+from aiguide.refplatform import reference_numbers  # noqa: E402
+
+_MEMO = {}
+
+
+def M(module_name: str = "S"):
+    """Memoized stand-ins (aiguide/memo.py) for the expensive experiments."""
+    if module_name not in _MEMO:
+        import importlib
+        from aiguide.memo import memo_module
+        mod = S if module_name == "S" else importlib.import_module(f"aiguide.{module_name}")
+        _MEMO[module_name] = memo_module(mod)
+    return _MEMO[module_name]
+
+
+class TestANeuralNetworks(Printed):
+    @reference_numbers
+    def test_a1_backward_bug(self):
+        r = M().nn_backward_bug()
+        bug, ok = r["bug"], r["ok"]
+        self.check(bug["gradcheck"], "1.39")
+        self.assertLess(ok["gradcheck"], 1e-6)
+        self.check(bug["train_acc"], "0.7775")
+        self.check(bug["test_acc"], "0.828")
+        self.check(ok["train_acc"], "0.9975")
+        self.check(ok["test_acc"], "0.997")
+        self.check(bug["loss"][0], "0.6196")
+        self.assertEqual(bug["first_rise"], 405)
+        self.check(bug["loss_at_rise"], "0.2561")
+        self.check(bug["last10"][0], "0.178")
+        self.check(bug["last10"][1], "0.45")        # 0.45051: a tie at three decimals, so printed with two
+        self.check(ok["loss"][2000], "0.007812")
+
+    @reference_numbers
+    def test_a2_width(self):
+        r = M().nn_width_sweep()
+        for w, mean, lo, hi in ((2, "0.802", "0.780", "0.820"), (3, "0.9534", "0.801", "0.997"), (4, "0.9942", "0.990", "0.998")):
+            self.check(float(np.mean(r[w])), mean)
+            self.check(min(r[w]), lo)
+            self.check(max(r[w]), hi)
+        self.check(float(np.mean(r[8])), "0.9954")
+        self.check(float(np.mean(r[16])), "0.9962")
+        self.assertEqual(int(np.argmin(r[3])), 3)
+        self.in_both("\\num{0.8}")
+
+    @reference_numbers
+    def test_a3_loss_swap(self):
+        r = M().nn_loss_swap()
+        self.assertEqual((r["mse"]["first_095"], r["ce"]["first_095"]), (42, 26))
+        self.check(r["mse"]["loss"][0], "0.2179")
+        self.check(r["mse"]["loss"][2000], "0.003907")
+        self.check(r["ce"]["loss"][2000], "0.007812")
+        self.check(r["mse"]["grad0"], "0.0606")
+        self.check(r["ce"]["grad0"], "0.1294")
+        for k in ("ce", "mse"):
+            self.check(r[k]["train_acc"], "0.9975")
+            self.check(r[k]["test_acc"], "0.997")
+        b = M().nn_loss_swap(b2=-5.0)
+        self.assertEqual((b["mse"]["first_095"], b["ce"]["first_095"]), (56, 8))
+        self.check(b["ce"]["grad0"], "0.7902")
+        self.check(b["mse"]["grad0"], "0.03043")
+        self.check(b["ce"]["grad0"] / b["mse"]["grad0"], "26.0")
+        self.check(0.25, "0.25")
+
+
+class TestAPyTorch(Printed):
+    @reference_numbers
+    def test_a1_bugs(self):
+        r = M().pytorch_bugs()
+        self.check(r["zero_grad"][0], "0.4461")
+        self.check(r["zero_grad"][1], "0.0048")
+        self.check(r["floor_pos"], "0.3133")
+        self.check(r["floor_neg"], "0.6931")
+        self.check(100 * r["positive_share"], "55.25")
+        self.check(r["floor"], "0.4833")
+        self.check(r["double_sigmoid"]["loss"], "0.4888")
+        self.check(r["ok"]["loss"], "0.007812")
+        self.check(r["double_sigmoid"]["acc_logit_rule"], "0.5525")
+        self.assertAlmostEqual(r["double_sigmoid"]["acc_prob_rule"], 0.9975)
+        self.check(min(r["dropout"]["train_mode"]), "0.8325")
+        self.check(max(r["dropout"]["train_mode"]), "0.865")
+        self.check(r["dropout"]["eval"][0], "0.9875")
+        self.assertEqual(r["dropout"]["eval"][0], r["dropout"]["eval"][1])
+        self.assertEqual(r["load_error"], "UnpicklingError")
+        self.assertTrue(r["metric_requires_grad"])
+        self.in_both("\\num{0.49}")
+        self.in_both("\\num{2.6}")
+
+    def test_a2_split(self):
+        r = M().pytorch_split()
+        self.assertEqual(r["first_step"], 0)
+        self.assertLess(r["relu_maxdiff"], 1e-15)
+        self.check(r["diff0"], "0.1120")
+        self.check(r["diff0"], "0.11")
+        self.check(r["tanh0"], "0.7316")
+        self.check(r["numpy0"], "0.6196")
+        self.check(r["tanh_last"], "0.01378")
+        self.check(r["numpy_last"], "0.007814")
+
+    @reference_numbers
+    def test_a3_seeds(self):
+        r = M().seed_spread()
+        self.assertEqual(len(r["losses"]), 20)
+        self.check(r["mean"], "0.6302")
+        self.check(r["sd"], "0.0367")
+        self.check(r["min"], "0.5532")
+        self.check(r["max"], "0.6811")
+        self.check(r["z_one_seed"], "0.27")
+        self.check(r["max"] - r["min"], "0.13")
+        self.check(r["se_diff20"], "0.0116")
+        self.assertEqual((math.ceil(r["n_sig"]), math.ceil(r["n_power"])), (104, 212))
+        self.in_both("$104$")
+        self.in_both("$212$")
+
+
+class TestATrainingDeepNets(Printed):
+    @reference_numbers
+    def test_a1_layernorm(self):
+        r = {k: M().layernorm_rms(k) for k in ("small", "default", "xavier", "he")}
+        self.check(r["small"][50], "0.7141")
+        at50 = [r[k][50] for k in ("default", "xavier", "he")]
+        self.check(min(at50), "0.7008")
+        self.check(max(at50), "0.7144")
+        self.check(256 * 1e-4 / 2, "0.0128")
+        self.check(math.sqrt(0.5), "0.7071")
+        self.check(r["small"][50], "0.71")
+
+    @reference_numbers
+    def test_a2_default_init(self):
+        t = M().default_init_table()
+        for d in (10, 30, 50):
+            self.check(t[("sgd", False, d)], "0.6876")
+        self.check(t[("adam", False, 30)], "0.6876")
+        self.check(t[("adam", False, 50)], "0.6876")
+        self.check(t[("adam", False, 10)], "7.7e-5", places=6)
+        for d, v in zip((10, 30, 50), ("0.0280", "0.0193", "0.0184")):
+            self.check(t[("sgd", True, d)], v)
+        for d, v in zip((10, 30, 50), ("0.0038", "0.0015", "0.0017")):
+            self.check(t[("adam", True, d)], v)
+        s = M().default_init_signal()
+        self.check(s["prior_entropy"], "0.6876")
+        self.assertAlmostEqual(s["default"]["spread"] / 1e-8, 1.2, places=1)
+        self.in_both("\\num{1.2e-8}")
+        self.check(s["default"]["rms"], "0.082")
+        self.assertAlmostEqual(s["default"]["grad_first"] / 1e-20, 2.2, places=1)
+        self.in_both("\\num{2.2e-20}")
+        self.check(s["he"]["grad_first"], "0.0166")
+        self.check(s["he"]["spread"], "0.036")
+        self.check(float(neural_nets_circles_mean()), "0.5525")
+
+    @reference_numbers
+    def test_a3_scale_augment(self):
+        t = M().augment_table()
+        self.check(t["scale"][1], "0.8106")
+        self.check(t["none"][1], "0.8049")
+        self.check(t["rotate"][1], "0.8874")
+        self.check(t["scale"][0], "2.491")
+        self.check(t["scale"][2], "0.0393")
+        self.check(t["none"][0], "4.985")
+        self.check(t["none"][2], "0.0485")
+        self.check(t["rotate"][0], "0.306")
+        self.check(t["rotate"][2], "0.0108")
+        d = M().scale_label_damage()
+        self.check(d["band"][0], "0.583")
+        self.check(d["band"][1], "0.875")
+        self.check(100 * d["crossed"], "5.6")
+        self.check(d["boundary"], "0.6815")
+        self.check(d["boundary_acc"], "0.8843")
+        from aiguide.deep_training import bayes_accuracy
+        self.check(bayes_accuracy(), "0.8849")
+        self.check(0.75 * 0.8, "0.6")
+
+
+def neural_nets_circles_mean():
+    from aiguide import neural_nets
+    return neural_nets.circles()[1].mean()
+
+
+class TestACNN(Printed):
+    @reference_numbers
+    def test_a1_shortcut_table(self):
+        r = M("cnn").shortcut_experiment()
+        self.check(r["stamped"]["biased"], "0.941")
+        self.check(r["stamped"]["clean"], "0.447")
+        self.check(100 * r["stamped"]["cam_clean"][1], "99.6")
+        self.in_both("\\num{0.99}")
+
+    @reference_numbers
+    def test_a2_source_gap(self):
+        r = M().cnn_source_gap()
+        for c, probe, ft in ((2, "0.845", "0.866"), (4, "0.929", "0.914"), (8, "0.981", "0.976")):
+            self.check(r[c]["probe"], probe)
+            self.check(r[c]["finetune"], ft)
+        self.assertGreater(r[2]["finetune"], r[2]["probe"])
+        self.assertGreater(r[8]["probe"], r[4]["probe"])
+
+    @reference_numbers
+    def test_a3_pooling_radius(self):
+        r = M().pooling_by_radius()
+        avg = ["0.620", "0.901", "0.943", "0.971", "0.987", "0.994"]
+        mx = ["0.784", "0.992", "0.994", "0.996", "0.999", "0.999"]
+        for rad, a, m in zip(range(1, 7), avg, mx):
+            self.check(r[rad]["avg"], a)
+            self.check(r[rad]["max"], m)
+        gaps = [r[rad]["max"] - r[rad]["avg"] for rad in range(1, 7)]
+        self.assertTrue(all(g > 0 for g in gaps))
+        self.check(gaps[0], "0.164")
+        self.check(gaps[-1], "0.0056")
+        self.check(r[1]["pixels"], "3.8")
+        self.check(r[6]["pixels"], "113.3")
+        self.check(100 * r[1]["share"], "0.37")
+        self.check(100 * r[6]["share"], "11.1")
+
+
+class TestASequenceModels(Printed):
+    @reference_numbers
+    def test_a1_lstm_bias(self):
+        r = M().lstm_bias_bug()
+        self.assertAlmostEqual(r["factor_bug_200"] / 1e-60, 1.2, places=1)
+        self.in_both("\\num{1.2e-60}")
+        self.assertAlmostEqual(0.5 ** 99 / 1e-30, 1.58, places=2)
+        self.in_both("\\num{1.58e-30}")
+        self.check(r["input_gate_bug"], "0.9526")
+        self.assertAlmostEqual(r["ratio"]["bug"] / 1e-5, 2.9, places=1)
+        self.assertAlmostEqual(r["ratio"]["default"] / 1e-6, 1.4, places=1)
+        self.in_both("\\num{2.9e-5}")
+        self.in_both("\\num{1.4e-6}")
+        self.check(r["ratio"]["fixed"], "1.44")
+        self.assertGreater(r["ratio"]["fixed"], 1e-2)
+        self.assertLess(r["ratio"]["bug"], 1e-2)
+        self.check(r["bug_acc"][0], "0.505")
+        self.check(r["bug_acc"][1], "0.502")
+        self.assertAlmostEqual(r["factor_ok_200"] / 1e-5, 6.3, places=1)
+        self.in_both("\\num{6.3e-5}")
+        self.assertEqual(r["test_passes"], {"default": False, "bug": False, "fixed": True})
+
+    @reference_numbers
+    def test_a2_flipped(self):
+        r = M().seq2seq_variant_table("flipped")
+        for L, tok, seq in ((5, "0.994", "0.986"), (10, "0.712", "0.209"), (15, "0.477", None), (20, "0.364", None),
+                            (30, "0.267", None)):
+            self.check(r[L]["token"], tok)
+            if seq:
+                self.check(r[L]["sequence"], seq)
+            else:
+                self.assertEqual(r[L]["sequence"], 0.0)
+        ch = M("sequences").reverse_table()
+        self.check(ch[(False, 10)]["token"], "0.862")
+        self.check(ch[(False, 10)]["sequence"], "0.502")
+        self.check(ch[(False, 15)]["token"], "0.590")
+        self.check(ch[(False, 20)]["token"], "0.409")
+
+    @reference_numbers
+    def test_a3_bidirectional(self):
+        r = M().seq2seq_variant_table("bidirectional")
+        for L, v in zip((5, 10, 15, 20, 30), ("0.970", "0.959", "0.933", "0.906", "0.788")):
+            self.check(r[L]["mirror"], v)
+        self.check(r[10]["after"], "0.011")
+        self.check(max(r[L]["after"] for L in r), "0.017")
+        self.check(r[20]["token"], "0.962")
+        self.check(r[20]["sequence"], "0.889")
+        self.check(r[30]["token"], "0.870")
+        ch = M("sequences").reverse_table()
+        self.check(ch[(True, 10)]["mirror"], "0.111")
+        self.check(ch[(True, 10)]["after"], "0.937")
+        self.check(ch[(True, 20)]["token"], "0.893")
+        self.check(ch[(True, 20)]["sequence"], "0.765")
+        self.check(ch[(True, 30)]["token"], "0.796")
+
+
+class TestARepresentationLearning(Printed):
+    @reference_numbers
+    def test_a1_cross_model(self):
+        t = M("embeddings").two_runs()
+        self.check(t["coordinate"], "-0.055")
+        self.check(t["relational"], "0.9939")
+        r = M().cross_model_retrieval()
+        self.check(r["same_old"], "1.000")
+        self.check(r["same_new"], "1.000")
+        self.check(r["mixed"], "0.250")
+        self.check(r["aligned"], "1.000")
+        self.check(r["chance"], "0.174")
+
+    @reference_numbers
+    def test_a2_alpha(self):
+        r = M().sgns_alpha()
+        self.check(r["smoothed"]["mae"], "0.0341")
+        self.check(r["smoothed"]["corr"], "0.9956")
+        self.check(r["pmi"]["mae"], "0.1835")
+        self.check(r["pmi"]["corr"], "0.9441")
+        self.check(r["smoothed"]["mae"], "0.034")
+        self.check(r["pmi"]["mae"], "0.18")
+        self.check(r["p_function"], "0.125")
+        self.check(r["p_content"], "0.025")
+        self.check(r["pn_function"], "0.1002")
+        self.check(r["pn_content"], "0.0300")
+        self.check(r["shift_function"], "0.2213")
+        self.check(-r["shift_content"], "0.1811")
+        self.check(r["resid_function"], "0.2201")
+        self.check(-r["resid_content"], "0.1762")
+        fid = M("embeddings").sgns_fidelity(20000, alpha=0.75)
+        self.assertAlmostEqual(fid["mae"], r["smoothed"]["mae"], places=12)
+
+    @reference_numbers
+    def test_a3_leak(self):
+        r = M().contrastive_leak()
+        self.check(r["chapter"][0], "0.9993")
+        self.check(r["leak"][0], "0.0187")
+        self.check(r["chapter"][1], "0.971")
+        self.check(r["leak"][1], "0.534")
+
+
+class TestAGenerativeModels(Printed):
+    @reference_numbers
+    def test_a1_metrics(self):
+        r = M().repetition_check()
+        self.check(r["repeat"]["quality"], "1.000")
+        self.assertEqual(r["repeat"]["modes"], 8)
+        self.check(r["repeat"]["nn_self"], "0.0022")
+        self.check(r["fresh"]["nn_self"], "0.0143")
+        self.check(r["repeat"]["nn_train"], "0.0086")
+        self.check(r["fresh"]["nn_train"], "0.0143")
+        self.check(r["repeat"]["frechet"], "0.093")
+        self.check(r["fresh"]["frechet"], "0.004")
+        from aiguide import generative
+        p = generative.metric_pitfalls()
+        self.check(p["copy"]["quality"], "0.990")
+        self.check(p["copy"]["frechet"], "0.001")
+        self.check(p["copy"]["nn_train"], "0.000")
+        self.check(p["gaussian"]["frechet"], "0.005")
+        self.check(p["gaussian"]["quality"], "0.148")
+        self.assertEqual(p["gaussian"]["modes"], 2)
+        self.check(M().ddpm_steps()[200]["frechet"], "0.046")
+
+    @reference_numbers
+    def test_a2_discrete_latent(self):
+        r = M().gan_discrete_summary()
+        small, big = r[0.1], r[1.0]
+        self.assertEqual(small["quality"], [1.0] * 5)
+        self.assertEqual(small["distinct"], [8] * 5)
+        self.check(min(small["spread"]), "0.034")
+        self.check(max(small["spread"]), "0.081")
+        self.check(min(small["nn_train"]), "0.0072")
+        self.check(max(small["nn_train"]), "0.0088")
+        self.check(min(big["quality"]), "0.513")
+        self.check(max(big["quality"]), "0.559")
+        self.assertEqual((min(big["distinct"]), max(big["distinct"])), (3, 5))
+        self.assertTrue(all(m == 8 for m in small["modes"] + big["modes"]))
+        self.in_both("\\num{1.000}")
+        self.in_both("\\num{0.542}")
+        self.in_both("\\num{0.991}")
+        self.check(0.15, "0.15")
+
+    @reference_numbers
+    def test_a3_ddpm_steps(self):
+        r = M().ddpm_steps()
+        for T, q, b in ((20, "0.751", "0.428"), (50, "0.871", "0.190"), (200, "0.925", "0.05"), (1000, "0.947", "0.0101")):
+            self.check(r[T]["quality"], q)
+            self.check(r[T]["beta_max"], b)
+            self.assertEqual(r[T]["modes"], 8)
+            self.assertAlmostEqual(r[T]["alpha_bar_T"], r["target"], places=12)
+        self.check(r["target"], "0.0061")
+        self.check(r[1000]["quality"] - r[200]["quality"], "0.023")
+        self.check(r[20]["frechet"], "0.018")
+        self.check(r[200]["frechet"], "0.046")

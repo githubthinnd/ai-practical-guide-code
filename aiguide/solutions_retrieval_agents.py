@@ -361,3 +361,362 @@ def rag_n2_mismatch(size: int = 64, budgets=(1024, 4096)) -> list:
             if right != model:
                 out.append((b, s, truth[s], intact[s], len(seen)))
     return out
+
+
+# ================================================================ [A] exercises (Appendix E)
+# ---------------------------------------------- Information retrieval [A]
+def _ir_world():
+    """The chapter's benchmark, bi-encoder, dense scores and reranker, built exactly as in main_comparison."""
+    bench = ir.Benchmark()
+    bi = ir.train_biencoder(bench.pairs)
+    S = ir.dense_scores(bi, bench.test_docs, bench.test_q)
+    reranker = ir.train_reranker(bench, bi)
+    return bench, bi, S, reranker
+
+
+def information_retrieval_a1(depth: int = 20) -> dict:
+    """Judgments made from the top-20 of the old BM25 only: nDCG@10 with complete and with pooled judgments, and the
+    share of each system's top-10 documents that were never judged."""
+    res = ir.main_comparison()
+    runs, qs = res["runs"], res["queries"]
+    pooled = ir.pooling_bias(runs, qs, pool_from=("bm25",), depth=depth)
+    unjudged = {}
+    for name, r in runs.items():
+        n = tot = 0
+        for qi in range(len(qs)):
+            pool = set(runs["bm25"][qi][:depth])
+            top = r[qi][:10]
+            n += sum(d not in pool for d in top)
+            tot += len(top)
+        unjudged[name] = n / tot
+    return {"pooled": pooled, "unjudged": unjudged}
+
+
+def information_retrieval_a2(depths=(10, 20, 30, 50, 100), alpha: float = 0.2) -> dict:
+    """Rerank the fused top-d for several depths d: nDCG@10 over all test queries and pair scorings per query."""
+    import torch
+    bench, bi, S, reranker = _ir_world()
+    dmax = max(depths)
+    cands, scores = [], []
+    with ir.one_thread(), torch.no_grad():
+        for qi, q in enumerate(bench.test_q):
+            fused = ir.rank(ir.zscore_fusion(bench.lex.scores(q["toks"]), S[qi], alpha))
+            c = fused[:dmax]
+            cands.append(fused)
+            scores.append([reranker.score(q["toks"], bench.test_docs[i]["toks"], bench.lex.idf).item() for i in c])
+    out = {}
+    for d in depths:
+        runs = []
+        for fused, sc in zip(cands, scores):
+            top = fused[:d]
+            runs.append([top[i] for i in ir.rank(sc[:d], d)] + fused[d:])
+        m = ir.evaluate(runs, bench.test_q)
+        out[d] = {"ndcg": m["all"][2], "sem": m["sem"][2], "id": m["id"][2], "pairs": d}
+    out["fused"] = ir.evaluate(cands, bench.test_q)["all"][2]
+    return out
+
+
+def information_retrieval_a3(alphas=tuple(round(0.1 * i, 1) for i in range(11))) -> dict:
+    """Two fusion weights: one for queries with a token unknown to the bi-encoder, one for the others, each chosen on
+    the chapter's validation collection (as in fusion_alpha_sweep), then applied to the test queries."""
+    bench = ir.Benchmark()
+    bi = ir.train_biencoder(bench.pairs)
+    oov = lambda q: any(t not in bi.vocab for t in q["toks"])
+    val_docs = ir.make_docs(2000, range(ir.CONCEPTS), seed=5, prefix="v")
+    val_q = ir.make_queries(val_docs, 300, 100, seed=6)
+    lex = ir.Lexical(val_docs)
+    Sv = ir.dense_scores(bi, val_docs, val_q)
+    best = {}
+    val = {}
+    for group in (True, False):
+        idx = [i for i, q in enumerate(val_q) if oov(q) == group]
+        val[group] = {a: float(np.mean([ir.recall_rr_ndcg(ir.rank(ir.zscore_fusion(lex.scores(val_q[i]["toks"]), Sv[i], a)),
+                                                          val_q[i]["rel"])[2] for i in idx])) for a in alphas}
+        best[group] = max(alphas, key=lambda a: (val[group][a], -a))
+    St = ir.dense_scores(bi, bench.test_docs, bench.test_q)
+    runs = [ir.rank(ir.zscore_fusion(bench.lex.scores(q["toks"]), St[i], best[oov(q)])) for i, q in enumerate(bench.test_q)]
+    m = ir.evaluate(runs, bench.test_q)
+    kinds = {k: sum(q["kind"] == k and oov(q) for q in bench.test_q) for k in ("sem", "id")}
+    return {"alpha_oov": best[True], "alpha_other": best[False], "val": val, "sem": m["sem"][2], "id": m["id"][2],
+            "all": m["all"][2], "recall": m["all"][0], "oov_by_kind": kinds,
+            "n_oov_val": sum(oov(q) for q in val_q)}
+
+
+# ---------------------------------------------- Vector search [A]
+def vector_search_a1(nprobe: int = 4) -> dict:
+    """The chapter's drift experiment, read as a diagnosis: per-group recall of the stale and retrained index, the
+    largest list, and the share of new-topic vectors per list (how they crowd into old lists)."""
+    r = vs.drift(nprobes=(nprobe, 8))
+    X, Q, lab, qlab = vs.clustered_data()
+    stale = vs.IVF(X, 100, train=X[lab < 40])
+    new = lab >= 40
+    share = [float(new[l].mean()) if len(l) else 0.0 for l in stale.lists]
+    return {"drift": r, "lists_mostly_new": int(sum(s > 0.5 for s in share)),
+            "new_in_mixed": float(np.mean([new[l].mean() > 0 and new[l].mean() < 1 for l in stale.lists if len(l)]))}
+
+
+def _bi_embeddings():
+    bench = ir.Benchmark()
+    bi = ir.train_biencoder(bench.pairs)
+    import torch
+    with torch.no_grad():
+        D = bi([d["toks"] for d in bench.test_docs]).numpy().astype(np.float32)
+        Q = bi([q["toks"] for q in bench.test_q]).numpy().astype(np.float32)
+    return D, Q
+
+
+def vector_search_a2(nprobes=(1, 2, 4, 8, 16), efs=(10, 20, 40, 80, 160), Ms=(8, 16, 32), nlist: int = 45) -> dict:
+    """Recall@10 and distance computations per query of IVF and HNSW on the bi-encoder embeddings of the 2000 test
+    documents (the 400 test queries; exact neighbours by Euclidean distance on unit vectors = cosine). nlist ~ sqrt(N)."""
+    D, Q = _bi_embeddings()
+    G = vs.exact_search(D, Q)
+    out = {"ivf": {}, "hnsw": {}}
+    ivf = vs.IVF(D, nlist)
+    for p in nprobes:
+        res = [ivf.search(q, 10, p) for q in Q]
+        out["ivf"][p] = (vs.recall_at_k([r[0] for r in res], G), float(np.mean([r[1] for r in res])))
+    for M in Ms:
+        h = vs.HNSW(D, M=M)
+        row = {"links": h.links(), "bytes": vs.index_bytes(len(D), D.shape[1], M=M)["hnsw_links"]}
+        for ef in efs:
+            res = [h.search(q, 10, ef) for q in Q]
+            row[ef] = (vs.recall_at_k([r[0] for r in res], G), float(np.mean([r[1] for r in res])))
+        out["hnsw"][M] = row
+    out["raw_bytes"] = len(D) * D.shape[1] * 4
+    out["dim"] = D.shape[1]
+    return out
+
+
+def vector_search_a3(selectivities=(0.5, 0.3, 0.2, 0.15, 0.14, 0.13, 0.12, 0.11, 0.1, 0.05, 0.02, 0.01), candidates: int = 100, M: int = 16,
+                     target: float = 0.95) -> dict:
+    """Post-filtering (HNSW top-100, then filter) against exact pre-filtering on the chapter's data, for many
+    selectivities. The rule: pre-filter when the estimated selectivity is below s*, else post-filter. s* is the smallest
+    selectivity at which post-filtering still reaches the target recall; below it pre-filtering (recall 1) is used."""
+    X, Q, _, _ = vs.clustered_data()
+    h = vs.HNSW(X, M=M)
+    attr = np.random.default_rng(1).random(len(X))
+    rows = {}
+    for s in selectivities:
+        allowed = attr < s
+        idx = np.where(allowed)[0]
+        truth = [idx[np.argsort(((X[idx] - q) ** 2).sum(1))[:10]] for q in Q]
+        post, cost = [], []
+        for q in Q:
+            cand, c = h.search(q, candidates, candidates)
+            post.append([x for x in cand if allowed[x]][:10])
+            cost.append(c)
+        rows[s] = {"allowed": int(len(idx)), "post_recall": vs.recall_at_k(post, truth), "post_cost": float(np.mean(cost)),
+                   "returned": float(np.mean([len(p) for p in post])), "pre_cost": int(len(idx))}
+    ok = [s for s in selectivities if all(rows[t]["post_recall"] >= target for t in selectivities if t >= s)]
+    s_star = min(ok) if ok else None
+    for s, r in rows.items():
+        use_pre = s_star is None or s < s_star
+        r["rule"] = "pre" if use_pre else "post"
+        r["rule_recall"] = 1.0 if use_pre else r["post_recall"]
+        r["rule_cost"] = r["pre_cost"] if use_pre else r["post_cost"]
+    return {"rows": rows, "s_star": s_star}
+
+
+# ---------------------------------------------- RAG [A]
+def rag_a2(budgets=(128, 256, 512, 1024), sizes=(16, 32, 64, 128, 256)) -> dict:
+    """The chapter's chunking experiment (original queries and rewritten queries) for several context budgets."""
+    kb = rag.KnowledgeBase()
+    qs = rag.questions(kb)
+    out = {}
+    for b in budgets:
+        out[b] = {}
+        for c in sizes:
+            if c > b:
+                continue
+            out[b][c] = {"raw": rag.run(kb, qs, size=c, budget=b, rewrite=False)["accuracy"],
+                         "rewrite": rag.run(kb, qs, size=c, budget=b, rewrite=True)["accuracy"],
+                         "reached_raw": rag.run(kb, qs, size=c, budget=b, rewrite=False)["reached"]}
+        out[b]["best_raw"] = max((c for c in out[b]), key=lambda c: out[b][c]["raw"])
+    return out
+
+
+def rag_a3(size: int = 128) -> dict:
+    """Conflict detection without version metadata: extract every "<entity> <attribute> is <value>" statement from
+    the public chunks (attribute synonyms mapped to the attribute), and flag a chunk when another chunk states a
+    different value for the same (entity, attribute). Truth: a chunk is conflicting when it states the warranty of an
+    updated product (whichever version). Precision and recall over chunks and over products."""
+    kb = rag.KnowledgeBase()
+    store = [c for c in kb.store(size) if c["group"] == "public"]
+    canon = {f: a for a, fs in rag.SYN.items() for f in fs}
+    facts = {}
+    stated = []
+    for c in store:
+        t = c["toks"]
+        mine = set()
+        for i in range(len(t) - 3):
+            if t[i + 1] in canon and t[i + 2] == "is":
+                key = (t[i], canon[t[i + 1]])
+                facts.setdefault(key, set()).add(t[i + 3])
+                mine.add(key)
+        stated.append(mine)
+    conflict_keys = {k for k, v in facts.items() if len(v) > 1}
+    flagged = [bool(m & conflict_keys) for m in stated]
+    truth = [any(k[1] == "warranty" and k[0] in kb.updated for k in m) for m in stated]
+    tp = sum(f and t for f, t in zip(flagged, truth))
+    prod_flag = {k[0] for k in conflict_keys}
+    tpp = len(prod_flag & kb.updated)
+    return {"chunks": len(store), "flagged": sum(flagged), "true": sum(truth), "tp": tp,
+            "precision": tp / max(sum(flagged), 1), "recall": tp / max(sum(truth), 1),
+            "products_flagged": len(prod_flag), "products_updated": len(kb.updated),
+            "product_precision": tpp / max(len(prod_flag), 1), "product_recall": tpp / len(kb.updated)}
+
+
+# ---------------------------------------------- Agents [A]
+def old_refund_tool(db, order_id, amount, key, done):
+    """The faulty production tool: idempotency is checked, but the caller makes a new key on every attempt, and the
+    amount is not checked against the refundable balance."""
+    if key in done:
+        return done[key]
+    order = db.get(order_id)
+    if order is None:
+        return {"error": "unknown order"}
+    order["refunded"] += amount
+    done[key] = {"ok": True, "refunded": amount}
+    return done[key]
+
+
+def lost_reply_retry(tool, amount_due: int = 80, attempts: int = 2) -> dict:
+    """The incident: the first call is executed but its reply is lost, so the agent calls again with a new key."""
+    db = {"A001": {"status": "delivered", "amount": amount_due, "refunded": 0}}
+    done = {}
+    replies = []
+    for attempt in range(attempts):
+        replies.append(tool(db, "A001", amount_due, f"A001:{attempt}", done))    # new key per attempt
+    return {"refunded": db["A001"]["refunded"], "replies": replies}
+
+
+def agents_a1() -> dict:
+    return {"old": lost_reply_retry(old_refund_tool), "new": lost_reply_retry(ag.refund_tool)}
+
+
+def agents_a2(share: float = 0.8, agent_unseen: float = 0.6, classify_acc: float = 0.95, unseen_steps: int = 5) -> dict:
+    """Three architectures on a mix of 80% procedure tickets (the chapter's three types in equal shares) and 20%
+    without a procedure. The router (one LLM call, accuracy classify_acc) also recognises 'no procedure'; a misrouted
+    ticket is not resolved. An unseen ticket handled by the agent succeeds w.p. agent_unseen and costs the expected calls
+    of a (unseen_steps + 1)-step loop."""
+    t = ag.workflow_vs_agent()
+    types = list(t)
+    wf_ok = float(np.mean([t[k]["workflow"] for k in types]))
+    ag_ok = float(np.mean([t[k]["agent"] for k in types]))
+    ag_calls = float(np.mean([t[k]["agent_calls"] for k in types]))
+    unseen_calls = ag.expected_actions(unseen_steps + 1, 0.9, 0.07, 0.03)
+    out = {"workflow": {"resolved": share * wf_ok, "calls": share * 2 + (1 - share) * 1},
+           "agent": {"resolved": share * ag_ok + (1 - share) * agent_unseen,
+                     "calls": share * ag_calls + (1 - share) * unseen_calls},
+           "hybrid": {"resolved": share * wf_ok + (1 - share) * classify_acc * agent_unseen,
+                      "calls": share * 2 + (1 - share) * (1 + classify_acc * unseen_calls)}}
+    out.update({"wf_ok": wf_ok, "ag_ok": ag_ok, "ag_calls": ag_calls, "unseen_calls": unseen_calls})
+    return out
+
+
+def memory_bm25(n_turns: int = 200, ages=(10, 40, 60, 100, 150), trials: int = 400, concepts: int = 60, k: int = 1,
+                expand: bool = False, seed: int = 0) -> dict:
+    """Retrieval memory with BM25 over turns. Each turn states one fact: a key made of two concepts (each written with
+    one of three synonyms, as in the retrieval chapter), a value token and five filler words. A later query names the
+    key with independently drawn synonyms. Hit: the turn that stated the fact is among the top k. With expand, the query
+    lists all synonyms of its concepts (the rewriting of the RAG chapter)."""
+    import random
+    rng = random.Random(seed)
+    out = {}
+    for age in ages:
+        hits = 0
+        for _ in range(trials):
+            keys = [tuple(sorted(rng.sample(range(concepts), 2))) for _ in range(n_turns)]
+            turns = [[ir.word(c, rng.randrange(3)) for c in key] + [f"v{rng.randrange(1000):03d}"] +
+                     [rng.choice(ir.FILLER) for _ in range(5)] for key in keys]
+            target = n_turns - age
+            qkey = keys[target]
+            query = ([ir.word(c, s) for c in qkey for s in range(3)] if expand
+                     else [ir.word(c, rng.randrange(3)) for c in qkey])
+            index, lengths = ir.build_index(turns), [len(t) for t in turns]
+            s = ir.bm25_scores(query, index, lengths)
+            top = sorted(s, key=lambda i: (-s[i], -i))[:k]          # ties: the more recent turn first
+            hits += target in top
+        out[age] = hits / trials
+    return out
+
+
+def agents_a3() -> dict:
+    return {"bm25": memory_bm25(), "bm25_k3": memory_bm25(k=3), "expanded": memory_bm25(expand=True),
+            "summary": {a: ag.summary_survival(a, 30) for a in (10, 40, 60, 100, 150)}}
+
+
+# ---------------------------------------------- Workflow automation [A]
+def workflow_automation_a1(th: float = 0.8) -> dict:
+    """What the 97% claim hides, read from the chapter's routing table: error rate inside the automated share and on
+    the share sent to humans, at the claimed threshold 0.8 and at 0.9."""
+    t = wf.routing_table()
+    out = {"model_error": t["model_error"]}
+    for x in (0.8, 0.9):
+        r = t[x]
+        out[x] = {"auto": r["auto"], "auto_error": r["auto_error"], "auto_rate": r["auto_error"] / r["auto"],
+                  "human_rate": r["wrong_sent"] / r["human"], "blind": r["blind"]}
+    out["n"] = wf.audit_size(0.03) if hasattr(wf, "audit_size") else None
+    return out
+
+
+def workflow_automation_a2(half: float = 0.05, beta: float = 0.3, z: float = 1.96, z1: float = 1.645,
+                           th: float = 0.9) -> dict:
+    """Seeded cases to estimate beta to +/- 0.05 (worst case and at the chapter's beta), the break-even beta at the
+    threshold 0.9, and the seeded cases needed for a one-sided 95% bound to fall below it when the true beta is half of it."""
+    t = wf.routing_table()[th]
+    be = 0.02 * t["human"] / t["wrong_sent"]
+    n_worst = math.ceil(z ** 2 * 0.25 / half ** 2)
+    n_beta = math.ceil(z ** 2 * beta * (1 - beta) / half ** 2)
+    b0 = be / 2
+    n_sep = math.ceil(z1 ** 2 * b0 * (1 - b0) / (be - b0) ** 2)
+    return {"n_worst": n_worst, "n_beta": n_beta, "break_even": be, "b0": b0, "n_sep": n_sep,
+            "ci_half_at_beta": z * math.sqrt(beta * (1 - beta) / n_beta)}
+
+
+def outage_sim_warmup(lam: float = 100.0, mu: float = 120.0, outage: float = 30.0, warm: float = 60.0,
+                      factor: float = 0.8, horizon: float = 400.0, dt: float = 1 / 60, seed: int = 0) -> dict:
+    """The chapter's outage_sim with a slow restart: the consumer serves factor * mu during the first `warm` minutes
+    after it comes back, then mu."""
+    rng = np.random.default_rng(seed)
+    steps = int(horizon / dt)
+    backlog = peak = 0.0
+    drained_at = None
+    for i in range(steps):
+        t = i * dt
+        backlog += rng.poisson(lam * dt)
+        if t >= outage:
+            rate = factor * mu if t < outage + warm else mu
+            backlog = max(0.0, backlog - rate * dt)
+        peak = max(peak, backlog)
+        if t > outage and drained_at is None and backlog < lam * dt + 1:
+            drained_at = t - outage
+    return {"peak": peak, "drain": drained_at}
+
+
+def warmup_fluid(lam: float, mu: float, outage: float, warm: float = 60.0, factor: float = 0.8) -> float:
+    """Drain time of the fluid model with a slow restart."""
+    q = lam * outage
+    r1 = factor * mu - lam
+    if r1 > 0 and q / r1 <= warm:
+        return q / r1
+    q2 = q - r1 * warm
+    return warm + q2 / (mu - lam)
+
+
+def workflow_automation_a3(lam: float = 100.0, outage: float = 30.0, target: float = 60.0) -> dict:
+    """Drain time with the slow restart at mu = 120 (fluid and simulated), and the smallest mu (fluid, closed form;
+    simulated, on a 0.5 grid) that drains within 60 minutes after a 30-minute outage."""
+    fl = warmup_fluid(lam, 120.0, outage)
+    sim = outage_sim_warmup(lam, 120.0, outage)
+    mu_fluid = (lam * outage / target + lam) / 0.8
+    mu = math.floor(mu_fluid)
+    while True:
+        d = outage_sim_warmup(lam, mu, outage, horizon=200.0)["drain"]
+        if d is not None and d <= target:
+            break
+        mu += 0.5
+    base = wf.outage_sim()
+    return {"fluid": fl, "sim": sim, "base_sim": base, "base_fluid": wf.outage_fluid(lam, 120.0, outage)["drain"],
+            "warm_net": 0.8 * 120 - lam, "backlog_after_warm": lam * outage - (0.8 * 120 - lam) * 60,
+            "mu_fluid": mu_fluid, "mu_sim": mu, "drain_at_mu": outage_sim_warmup(lam, mu, outage, horizon=200.0)["drain"]}

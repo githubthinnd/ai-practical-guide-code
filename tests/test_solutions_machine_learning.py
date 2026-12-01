@@ -656,6 +656,496 @@ class TestNTimeSeries(Printed):
             losses = [float(TS.pinball(y, np.full_like(y, g), qq)) for g in grid]
             self.assertAlmostEqual(grid[int(np.argmin(losses))], float(np.quantile(y, qq)), delta=0.01)
 
+# ================================================================ [A] exercises (applied)
+import re  # noqa: E402
+
+from aiguide.memo import memo_module  # noqa: E402
+from aiguide.refplatform import reference_numbers  # noqa: E402
+
+SM = memo_module(S)                                    # the experiments are cached on disk
+CHECKED: set = set()                                   # every \num{...} string verified by a test of this class
+BLOCK = re.compile(r"\\begin\{solution\}\{([a-z0-9-]+:a\d+)\}(.*?)\\end\{solution\}", re.S)
+
+# \num{...} strings of the [A] blocks that no experiment of this module produces: they are copied from the exercise
+# statement, from a table of the chapter (the chapter's own tests assert them), or are definitions and formulas.
+EXEMPT = {
+    # exercise statements
+    "0.06", "0.3", "0.6", "0.03", "0.01", "0.05", "0.1", "0.12", "0.04", "0.5", "2500", "1000", "5", "10",
+    # chapter tables (asserted by the chapters' tests)
+    "0.161", "0.120", "0.0514", "0.110", "0.074", "0.225", "0.997", "1.000", "0.30", "0.10", "0.35", "0.25", "0.40",
+    "0.15", "0.20", "0.0000", "0.000",
+    # definitions, thresholds and derived by hand in the solution
+    "0.9", "0.99", "0.02", "0.0173", "0.2",
+}
+
+
+class TestApplied(Printed):
+    def num(self, value: float, printed: str):
+        super().num(value, printed)
+        CHECKED.add(printed)
+
+    def sci(self, value: float, printed: str):
+        mant, _, exp = printed.partition("e")
+        decimals = len(mant.split(".")[1]) if "." in mant else 0
+        self.assertLessEqual(abs(value - float(printed)), 0.5 * 10 ** -decimals * 10 ** int(exp) * 1.0001, msg=printed)
+        for path, text in TEXTS.items():
+            self.assertIn(r"\num{%s}" % printed, text, msg=f"{printed} missing in {path}")
+        CHECKED.add(printed)
+
+    def ints(self, *values):
+        """Each integer appears as a whole number (in $..$ or \\num{..}) in both files; it is then counted as checked."""
+        for v in values:
+            for text in TEXTS.values():
+                self.assertRegex(text, r"(?<![\d.])%s(?![\d.]\d)" % v, msg=str(v))
+            CHECKED.add(str(v))
+
+    def default(self, fn, name, value):
+        """A printed experiment setting equals the function's default argument."""
+        import inspect
+        self.assertEqual(inspect.signature(fn).parameters[name].default, value, msg=name)
+        CHECKED.add(str(value))
+
+    # ------------------------------------------------------------ learning-framework
+    @reference_numbers
+    def test_lf_a1_churn_leak(self):
+        r = SM.churn_leak_experiment()
+        for k, printed in (("all_random", "0.9998"), ("post_alone", "0.9998"), ("id_random", "0.871"), ("id_group", "0.503"),
+                           ("id_time", "0.891"), ("legit_random", "0.768"), ("legit_group", "0.763"), ("legit_time", "0.771")):
+            self.num(r[k], printed)
+        for k, printed in (("legit_group", "0.76"), ("legit_time", "0.77"), ("id_random", "0.87"), ("id_group", "0.50")):
+            self.num(r[k], printed)
+        self.assertEqual(r["rows"], 12000)
+        self.default(S.churn_leak_experiment, "customers", 3000)
+        self.assertGreater(r["id_random"] - r["id_group"], 0.3)             # the id leaks only under a random split
+        self.assertGreater(r["id_time"], 0.8)                               # a time split alone does not remove it
+        self.assertLess(abs(r["legit_random"] - r["legit_group"]), 0.01)    # the legitimate features are not hurt
+        self.ints(4)
+
+    def test_lf_a2_ridge_bias_variance(self):
+        r = SM.ridge_bias_variance()
+        for lam, bias, var, test, dof in ((1e-06, "4.6e-8", "0.0649", "0.1549", "11.2"), (1e-04, "1.9e-5", "0.0529", "0.1429", "9.3"),
+                                          (1e-02, "0.00278", "0.0383", "0.1311", "6.9"), (1.0, "0.1105", "0.0200", "0.2205", "4.0")):
+            x = r[lam]
+            (self.sci if "e" in bias else self.num)(x["bias2"], bias)
+            self.num(x["variance"], var)
+            self.num(x["test_mse"], test)
+            self.num(x["dof"], dof)
+            self.assertAlmostEqual(x["test_mse"], x["bias2"] + x["variance"] + 0.3 ** 2, places=9)
+        self.num(0.3 ** 2, "0.09")
+        self.assertEqual(min(r, key=lambda k: r[k]["test_mse"]), 1e-02)
+        for a, b in ((1e-06, 1e-04), (1e-04, 1e-02), (1e-02, 1.0)):
+            self.assertLess(r[a]["bias2"], r[b]["bias2"])
+            self.assertGreater(r[a]["variance"], r[b]["variance"])
+
+    def test_lf_a3_erm_sample_size(self):
+        n, probs = SM.smallest_n_erm()
+        self.assertEqual(n, 446)
+        self.num(probs[446], "0.00998")
+        self.num(probs[445], "0.01005")
+        self.assertEqual(LT.finite_class_samples(2, 0.03, 0.01), 3329)
+        self.num(3329 / 446, "7.5")
+        self.printed_all(r"\num{3329}")
+
+    def printed_all(self, *strings):
+        for text in TEXTS.values():
+            for s in strings:
+                self.assertIn(s, text, msg=s)
+        for s in strings:
+            m = re.fullmatch(r"\\num\{(.*)\}", s)
+            if m:
+                CHECKED.add(m.group(1))
+
+    # ------------------------------------------------------------ linear-models
+    def test_lm_a1_learning_rate_and_condition_number(self):
+        x = [1.0, 2.0, 3.0, 4.0]
+        lmax, lmin = SM.hessian_eigs(x)
+        self.num(lmax, "16.70")
+        self.num(lmin, "0.299")
+        self.num(lmax / lmin, "55.8")
+        self.num(2 / lmax, "0.1198")
+        self.num(2 / (lmax + lmin), "0.1176")
+        y = [2.0, 3.0, 5.0, 6.0]
+        self.assertEqual([SM.gd_steps_to(x, y, lr) for lr in (0.01, 0.05, 0.1, 0.12)], [723, 144, 72, None])
+        xs = SM.standardize(x)
+        self.assertAlmostEqual(SM.hessian_eigs(xs)[0], 2.0, places=9)
+        self.assertAlmostEqual(SM.hessian_eigs(xs)[1], 2.0, places=9)
+        self.assertEqual([SM.gd_steps_to(xs, y, lr) for lr in (0.01, 0.05, 0.1, 0.12, 0.5, 1.0)], [415, 80, 38, 31, 1, None])
+        self.ints(723, 144, 72, 415, 80, 38, 31, 1)
+
+    def test_lm_a2_ridge_penalizes_the_intercept(self):
+        x, y = [1.0, 2.0, 3.0, 4.0], [2.0, 3.0, 5.0, 6.0]
+        X = [[v] for v in x]
+        y2 = [v + 100 for v in y]
+        a, b = LM.ridge(X, y, 1.0), SM.ridge_penalized_intercept(x, y, 1.0)
+        a2, b2 = LM.ridge(X, y2, 1.0), SM.ridge_penalized_intercept(x, y2, 1.0)
+        for v, printed in ((a[0], "1.0833"), (a[1], "1.1667"), (b[0], "0.4727"), (b[1], "1.3636"), (a2[0], "101.0833"),
+                           (a2[1], "1.1667"), (b2[0], "44.11"), (b2[1], "19.55"), (a2[0], "101.08"), (LM.ols(X, y)[0], "0.5"),
+                           (LM.ols(X, y)[1], "1.4"), (LM.ols(X, y2)[0], "100.5"), (b2[1] - b[1], "18.2")):
+            self.num(v, printed)
+        self.assertAlmostEqual(a2[1], a[1], places=9)                       # translation invariance holds for the chapter's ridge
+        self.assertAlmostEqual(a2[0] - a[0], 100.0, places=9)
+        self.assertGreater(abs(b2[1] - b[1]), 10)                           # and fails for the colleague's version
+
+    def test_lm_a3_polynomial_degree(self):
+        r = SM.poly_degree_experiment()
+        ols, ridge = r["ols"], r["ridge"]
+        self.num(ols[1][0], "0.30")
+        self.num(ols[12][0], "0.0165")
+        self.assertEqual(min(ols, key=lambda d: ols[d][1]), 4)
+        self.num(ols[4][1], "0.0500")
+        self.num(ols[5][1], "0.0662")
+        self.num(ols[12][1], "0.0690")
+        self.num(ols[3][1], "0.0510")
+        train = [ols[d][0] for d in range(5, 13)]
+        self.assertEqual(train, sorted(train, reverse=True))
+        for lam, printed in ((1e-06, "0.0668"), (1e-04, "0.0570"), (1e-03, "0.0524"), (1e-02, "0.0624"), (1.0, "0.2092")):
+            self.num(ridge[lam][1], printed)
+        self.assertEqual(min(ridge, key=lambda k: ridge[k][1]), 1e-03)
+
+    # ------------------------------------------------------------ model-evaluation
+    @reference_numbers
+    def test_me_a1_leaky_evaluation(self):
+        r = SM.leaky_evaluation()
+        lk, ok = r["leaky"], r["correct"]
+        for v, printed in ((lk["test_f1"], "0.88"), (r["smote_first_only"], "0.82"), (ok["test_f1"], "0.18"),
+                           (r["flag_everyone"], "0.19"), (lk["cv_best"], "0.880"), (lk["cv_mean"], "0.795"),
+                           (ok["cv_best"], "0.198"), (ok["cv_mean"], "0.171"), (ok["test_f1_threshold_on_test"], "0.207"),
+                           (ok["test_f1"], "0.176"), (100 * r["base_rate"], "10.6")):
+            self.num(v, printed)
+        self.assertEqual(ok["test_positives"], 21)
+        self.assertAlmostEqual(lk["test_positive_share"], 0.5, places=6)
+        self.assertGreater(lk["test_f1"], 0.8)
+        self.assertLess(ok["test_f1"], r["flag_everyone"])
+        self.ints(200, 21)
+
+    @reference_numbers
+    def test_me_a2_undersampling_calibration(self):
+        r = SM.undersampling_calibration()
+        raw, shift, platt, oracle = r["raw"], r["prior_shift"], r["platt"], r["oracle"]
+        for v, printed in ((raw["mean"], "0.287"), (raw["ece"], "0.267"), (raw["brier"], "0.1412"), (shift["mean"], "0.0199"),
+                           (shift["ece"], "0.00036"), (shift["brier"], "0.0173"), (platt["ece"], "0.00048"),
+                           (platt["brier"], "0.0173"), (platt["ab"][0] if "ab" in platt else r["platt_ab"][0], "1.00"),
+                           (r["platt_ab"][1], "-3.91"), (math.log(0.02 / 0.98), "-3.89"), (oracle["ece"], "0.0005"),
+                           (oracle["brier"], "0.01727"), (r["n_balanced"], "3988")):
+            self.num(v, printed)
+        self.assertLess(shift["ece"], 0.001)
+        self.assertLess(platt["ece"], 0.001)
+        self.assertAlmostEqual(shift["brier"], oracle["brier"], places=4)
+
+    def test_me_a3_offer_threshold(self):
+        self.num(SM.uplift_threshold(100, 0.3, 2400), "0.1389")
+        self.num(SM.uplift_threshold(100, 1.0, 2400), "0.0417")
+        self.num(SM.uplift_threshold(100, 0.3, 2400) / SM.uplift_threshold(100, 1.0, 2400), "3.33")
+        send, keep = SM.offer_costs(0.1389, 100, 0.3, 2400)
+        self.assertAlmostEqual(send, keep, delta=0.5)                       # indifferent at the threshold
+        self.assertLess(SM.offer_costs(0.5, 100, 0.3, 2400)[0], SM.offer_costs(0.5, 100, 0.3, 2400)[1])
+        self.assertGreater(SM.offer_costs(0.05, 100, 0.3, 2400)[0], SM.offer_costs(0.05, 100, 0.3, 2400)[1])
+        self.assertEqual(SM.offer_costs(0.5, 100, 0.3, 2400)[1], 0.5 * 2400)
+        self.ints(2400)
+
+    # ------------------------------------------------------------ feature-engineering
+    @reference_numbers
+    def test_fe_a1_leaky_feature_pipeline(self):
+        r = SM.leaky_feature_pipeline()
+        self.num(r["all_leaks"]["mean"], "1.000")
+        self.num(r["encoding_only"]["mean"], "1.000")
+        self.num(r["selection_only"]["mean"], "0.760")
+        self.num(r["selection_only"]["sd"], "0.011")
+        self.num(r["scaling_only"]["mean"], "0.521")
+        self.num(r["scaling_only"]["sd"], "0.026")
+        self.num(r["correct"]["mean"], "0.487")
+        self.num(r["correct"]["sd"], "0.031")
+        self.assertGreater(r["encoding_only"]["mean"], r["selection_only"]["mean"] + 0.2)
+        self.assertGreater(r["selection_only"]["mean"], r["scaling_only"]["mean"] + 0.2)
+        self.assertLess(abs(r["correct"]["mean"] - 0.5), 0.05)
+        self.ints(30)
+
+    @reference_numbers
+    def test_fe_a2_imputation(self):
+        r = SM.imputation_experiment()
+        o, i = r["original"], r["informative"]
+        for v, printed in ((o["mean"], "0.7002"), (o["median"], "0.7001"), (o["zero"], "0.6998"), (o["median_indicator"], "0.7002"),
+                           (100 * o["missing_share"], "4.6"), (100 * o["churn_if_missing"], "21.6"), (100 * o["churn_if_present"], "17.8"),
+                           (i["mean"], "0.6994"), (i["median"], "0.6962"), (i["zero"], "0.6960"), (i["median_indicator"], "0.7645"),
+                           (100 * i["missing_share"], "9.0"), (100 * i["churn_if_missing"], "59.7"), (100 * i["churn_if_present"], "13.9"),
+                           (i["median_indicator"] - i["median"], "0.07"), (i["median_indicator"], "0.765"), (i["median"], "0.696"),
+                           (o["mean"], "0.700")):
+            self.num(v, printed)
+        self.assertLess(max(o[k] for k in ("mean", "median", "zero", "median_indicator")) -
+                        min(o[k] for k in ("mean", "median", "zero", "median_indicator")), 0.001)
+        self.printed_all(r"\num{0.001}")
+        self.assertGreater(i["median_indicator"] - max(i[k] for k in ("mean", "median", "zero")), 0.06)
+
+    def test_fe_a3_power_transform(self):
+        r = SM.power_transform_spend()
+        self.num(r["raw_skew"], "1.811")
+        self.num(r["log_skew"], "0.190")
+        self.num(r["box-cox"]["lambda"], "-0.146")
+        self.num(r["yeo-johnson"]["lambda"], "-0.152")
+        self.num(r["box-cox"]["skew"], "0.0032")
+        self.num(r["yeo-johnson"]["skew"], "0.0034")
+        self.num(r["box-cox"]["skew"], "0.003")
+        self.assertLess(abs(r["box-cox"]["skew"]), r["log_skew"] / 10)
+
+    # ------------------------------------------------------------ kernel-instance
+    @reference_numbers
+    def test_ki_a1_unit_change(self):
+        r = SM.knn_unit_change()
+        self.num(r["validated"], "0.1656")
+        self.num(r["global_scaler"], "0.166")
+        self.num(r["unit_change"], "0.505")
+        self.assertLess(abs(r["global_scaler"] - r["validated"]), 0.001)
+        self.assertGreater(r["unit_change"], 0.45)
+        self.default(S.knn_unit_change, "n_test", 5000)
+
+    @reference_numbers
+    def test_ki_a2_svm_grid(self):
+        r = SM.svm_grid_cv()
+        rows = r["rows"]
+        self.assertTrue(all(x["gamma"] == 10.0 for x in rows))
+        self.assertEqual([x["C"] for x in rows], [1.0, 0.1, 1.0, 0.1, 1.0])
+        for x, cv, te in zip(rows, ("0.131", "0.148", "0.105", "0.147", "0.130"), ("0.126", "0.1235", "0.116", "0.1228", "0.1192")):
+            self.num(x["cv_error"], cv)
+            self.num(x["test_error"], te)
+        self.num(r["mean_cv"], "0.132")
+        self.num(r["mean_test"], "0.1215")
+        self.assertLess(abs(r["mean_test"] - 0.120), 0.002)
+        self.printed_all(r"\num{0.002}")
+        self.assertTrue(any(v > 0.2 for x in rows for v in x["grid"].values()))
+        self.ints(5, 10000)
+
+    @reference_numbers
+    def test_ki_a3_sample_size_and_knn(self):
+        r = SM.xor_sample_size()
+        for n, poly, rbf, ex_p, ex_r in ((400, "0.178", "0.133", "0.078", "0.033"), (1000, "0.155", "0.120", "0.055", "0.020"),
+                                         (4000, "0.132", "0.112", "0.032", "0.012"), (10000, "0.124", "0.107", "0.024", "0.007")):
+            self.num(r[n]["poly2"], poly)
+            self.num(r[n]["rbf10"], rbf)
+            self.num(r[n]["poly2"] - 0.10, ex_p)
+            self.num(r[n]["rbf10"] - 0.10, ex_r)
+        sizes = [400, 1000, 4000, 10000]
+        self.num(SM.excess_error_slope(sizes, [r[n]["poly2"] for n in sizes]), "-0.37")
+        self.num(SM.excess_error_slope(sizes, [r[n]["rbf10"] for n in sizes]), "-0.47")
+        k = SM.knn_xor()
+        for kk, printed in ((1, "0.193"), (5, "0.125"), (15, "0.120"), (51, "0.123"), (151, "0.130")):
+            self.num(k[kk], printed)
+        self.assertEqual(min(k, key=k.get), 15)
+        self.ints(4000)
+
+    # ------------------------------------------------------------ trees-ensembles
+    @reference_numbers
+    def test_te_a1_customer_id_importance(self):
+        r = SM.importance_customer_id()
+        imp, perm, sd = r["impurity"], r["perm_mean"], r["perm_std"]
+        for col, printed in (("monthly_spend", "0.247"), ("customer_id", "0.246"), ("tenure_months", "0.180"),
+                             ("days_since_login", "0.156"), ("support_calls_90d", "0.078"), ("region", "0.061"), ("plan", "0.033")):
+            self.num(imp[col], printed)
+        for col, printed in (("tenure_months", "0.078"), ("support_calls_90d", "0.072"), ("plan", "0.054"), ("region", "0.024"),
+                             ("days_since_login", "0.020"), ("customer_id", "0.016"), ("monthly_spend", "0.015")):
+            self.num(perm[col], printed)
+        self.num(sd["customer_id"], "0.009")
+        self.assertEqual(r["rank"]["customer_id"], 2)
+        self.assertEqual(sorted(perm, key=perm.get, reverse=True).index("customer_id"), 5)      # 6th of 7
+        self.assertLess(perm["customer_id"], 2 * sd["customer_id"])
+        self.num(r["id_auc_alone"], "0.495")
+        for key, printed in ((("base", 1), "0.658"), (("id", 1), "0.669"), (("noise", 1), "0.666"),
+                             (("base", 20), "0.681"), (("id", 20), "0.684"), (("noise", 20), "0.681")):
+            self.num(r["cv_auc"][key], printed)
+        spread = [r["cv_auc"][k] for k in (("base", 1), ("id", 1), ("noise", 1))]
+        self.assertLess(max(spread) - min(spread), 0.012)
+        self.num(0.011, "0.011")
+        self.ints(7)
+
+    @reference_numbers
+    def test_te_a2_boosting_early_stopping(self):
+        r = SM.boosting_early_stopping()
+        for lr, ll, builtin, test_ll, test_last in ((0.3, 8, 17, "0.742", "0.703"), (0.1, 25, 33, "0.739", "0.716"),
+                                                   (0.03, 98, 91, "0.742", "0.728")):
+            x = r[lr]
+            self.assertEqual((x["ll_round"], x["builtin_rounds"]), (ll, builtin))
+            self.num(x["test_auc_at_ll"], test_ll)
+            self.num(x["test_auc_last"], test_last)
+            self.assertEqual(x["auc_round"], 1)
+        self.assertTrue(r[0.3]["ll_round"] < r[0.1]["ll_round"] < r[0.03]["ll_round"])
+        self.assertAlmostEqual(98 / 8, 12.25)
+        self.default(S.boosting_early_stopping, "max_iter", 1500)
+        self.ints(8, 25, 98, 17, 33, 91)
+
+    @reference_numbers
+    def test_te_a3_forest_correlation(self):
+        r = SM.forest_correlation()
+        for mf, rho, tree, oob, test, var in ((1, "0.131", "0.548", "0.621", "0.687", "0.1504"), (3, "0.142", "0.550", "0.632", "0.681", "0.1570"),
+                                              (None, "0.153", "0.549", "0.627", "0.670", "0.1604")):
+            x = r[mf if mf is not None else 6]
+            self.num(x["rho"], rho)
+            self.num(x["tree_auc"], tree)
+            self.num(x["oob_auc"], oob)
+            self.num(x["test_auc"], test)
+            self.num(x["tree_var"], var)
+        for mf, printed in ((1, "0.0196"), (3, "0.0223"), (6, "0.0246")):
+            self.num(r[mf]["rho"] * r[mf]["tree_var"], printed)
+        self.num(r[1]["tree_auc"], "0.548")
+        self.num(r[3]["tree_auc"], "0.550")
+        self.assertTrue(0.62 <= min(r[k]["oob_auc"] for k in (1, 3, 6)) and max(r[k]["oob_auc"] for k in (1, 3, 6)) <= 0.64)
+        self.printed_all(r"\num{0.62}", r"\num{0.63}")
+        self.assertTrue(r[1]["rho"] < r[3]["rho"] < r[6]["rho"])
+        self.assertTrue(r[1]["test_auc"] > r[3]["test_auc"] > r[6]["test_auc"])
+        self.default(S.forest_correlation, "pairs", 2000)
+        self.ints(6)
+
+    # ------------------------------------------------------------ probabilistic-models
+    @reference_numbers
+    def test_pm_a1_confident_errors(self):
+        r = SM.nb_confident_errors()
+        self.num(100 * r[0]["share"], "43.1")
+        self.num(100 * r[0]["error"], "0.31")
+        self.num(100 * r[4]["share"], "58.7")
+        self.num(100 * r[4]["error"], "3.2")
+        self.num(100 * r["isotonic"]["share"], "24.3")
+        self.num(100 * r["isotonic"]["error"], "0.78")
+        self.assertEqual(r["dedup"], r[0])
+        self.default(S.nb_confident_errors, "n_test", 20000)
+        self.assertGreater(r[4]["error"], 3 * 0.01)
+        self.assertLess(r["isotonic"]["error"], 0.01)
+
+    @reference_numbers
+    def test_pm_a2_em_restarts(self):
+        r = SM.em_restarts()
+        self.assertEqual(len(r["finals"]), 100)
+        self.num(r["best"], "-3628.8")
+        counts = {float(k): v for k, v in r["counts"].items()}
+        self.assertEqual(counts[-3628.8], 90)
+        self.assertEqual(sorted(counts.items(), reverse=True)[1:],
+                         [(-3824.3, 1), (-3827.4, 5), (-3827.5, 2), (-3827.6, 1), (-3827.8, 1)])
+        for printed in ("-3824.3", "-3827.4", "-3827.5", "-3827.6", "-3827.8"):
+            self.printed_all(r"\num{%s}" % printed)
+        self.num(r["kmeans_ll"], "-3628.8")
+        self.assertEqual(r["kmeans_iters"], 29)
+        self.assertEqual((round(3824.3 - 3628.8), round(3827.8 - 3628.8)), (196, 199))
+        self.printed_all(r"\num{196}", r"\num{199}")
+        self.ints(90, 100, 10, 29)
+
+    @reference_numbers
+    def test_pm_a3_semi_supervised_nb(self):
+        r = SM.semi_supervised_nb(weights=(1.0,))
+        self.num(r["labeled_only"], "0.161")
+        self.num(r[1.0], "0.083")
+        self.assertLess(r[1.0], 0.110)                                      # better than 100 labeled documents per class (table)
+        self.num(r[1.0], "0.083")
+        self.printed_all(r"\num{0.0514}", r"\num{0.110}", r"\num{0.074}")
+        self.ints(20, 50)
+
+    # ------------------------------------------------------------ unsupervised
+    @reference_numbers
+    def test_us_a1_tsne_report(self):
+        r = SM.tsne_report_check()
+        self.num(r["original"]["spread_B_over_A"], "10.1")
+        self.num(r["original"]["dist_AC_over_AB"], "10.0")
+        for perp, spread, dist, overlap in ((5, "1.02", "0.96", 40), (30, "1.12", "1.23", 44), (100, "1.28", "3.10", 30)):
+            self.num(r[perp]["spread_B_over_A"], spread)
+            self.num(r[perp]["dist_AC_over_AB"], dist)
+            self.assertEqual(round(100 * r[perp]["neighbour_overlap"]), overlap)
+        self.num(r[30]["spread_B_over_A"], "1.1")
+        self.num(min(r[p]["dist_AC_over_AB"] for p in (5, 30, 100)), "0.96")
+        self.num(r[100]["dist_AC_over_AB"], "3.1")
+        self.assertGreater(r["original"]["spread_B_over_A"] / max(r[p]["spread_B_over_A"] for p in (5, 30, 100)), 7)
+        self.ints(10, 40, 44, 30)
+
+    @reference_numbers
+    def test_us_a2_dbscan_knee(self):
+        r = SM.dbscan_knee()
+        eq, th = r["equal"], r["thin"]
+        self.num(eq["eps"], "0.084")
+        self.assertEqual(eq["clusters"], 3)
+        self.num(100 * eq["noise"], "1.7")
+        self.num(eq["ari"], "0.759")
+        self.assertEqual(th["n"], 375)
+        self.num(th["median_kdist"][0], "0.061")
+        self.num(th["median_kdist"][1], "0.137")
+        self.num(th["eps"], "0.102")
+        self.assertEqual(th["clusters"], 5)
+        self.num(th["ari"], "0.940")
+        self.num(100 * th["noise"], "10.4")
+        self.assertEqual(round(100 * th["noise"] * th["n"] / 75), 52)
+        sweep = {e: (ari, nc) for e, ari, nc, _, _ in th["sweep"]}
+        for e, printed in ((0.10, "0.940"), (0.15, "0.932"), (0.20, "0.958"), (0.25, "1.000"), (0.30, "1.000"), (0.35, "1.000"), (0.40, "0.000")):
+            self.num(sweep[e][0], printed)
+        self.assertEqual([sweep[e][1] for e in (0.25, 0.30, 0.35)], [2, 2, 2])
+        self.assertEqual(sweep[0.40][1], 1)
+        for e, printed in ((0.10, "0.997"), (0.15, "1.000"), (0.30, "1.000")):
+            self.num({a: b for a, b, *_ in eq["sweep"]}[e], printed)
+        self.printed_all(r"\num{0.137}")
+        self.ints(600, 375, 52)
+
+    @reference_numbers
+    def test_us_a3_pca_before_kmeans(self):
+        r = SM.pca_kmeans()
+        for key, printed in (("raw", "0.9058"), (2, "0.9071"), (5, "0.9084"), (10, "0.9059"), (50, "0.9058"), ("plane", "0.9059")):
+            self.num(r[key], printed)
+        for key, printed in (("raw", "0.906"), (2, "0.907"), (5, "0.908"), (10, "0.906"), (50, "0.906")):
+            self.num(r[key], printed)
+        self.num(r["eig"][0], "55.5")
+        self.num(r["eig"][1], "24.0")
+        for e in r["eig"][2:]:
+            self.assertTrue(1.2 <= e <= 1.4, msg=str(e))
+        self.printed_all(r"\num{1.2}", r"\num{1.4}")
+        self.num(100 * r["noise_dims_share"], "37.6")
+        self.assertLess(max(r[k] for k in (2, 5, 10, 50, "raw")) - min(r[k] for k in (2, 5, 10, 50, "raw")), 0.003)
+
+    # ------------------------------------------------------------ time-series
+    @reference_numbers
+    def test_ts_a1_random_cv_forecast(self):
+        r = SM.random_cv_forecast_report()
+        self.num(r["random_leak"], "0.260")
+        self.num(r["random_clean"], "0.406")
+        self.num(r["rolling_gbm"], "0.412")
+        self.num(r["rolling_oracle"], "0.387")
+        self.num(r["oracle_all_rows"], "0.383")
+        self.assertLess(r["random_leak"], r["oracle_all_rows"])             # below the floor: impossible without a leak
+        self.assertGreater(r["random_clean"], r["oracle_all_rows"])
+        self.printed_all(r"\num{0.25}", r"\num{0.41}")
+
+    @reference_numbers
+    def test_ts_a2_horizon(self):
+        r = SM.horizon_experiment()
+        for g, d, rec in ((1, "0.4093", "0.4093"), (7, "0.4081", "0.4146"), (14, "0.4129", "0.4177"), (28, "0.4120", "0.4251")):
+            self.num(r["direct"][g], d)
+            self.num(r["recursive"][g], rec)
+        for g, d, rec in ((1, "0.409", "0.409"), (7, "0.408", "0.415"), (14, "0.413", "0.418"), (28, "0.412", "0.425")):
+            self.num(r["direct"][g], d)
+            self.num(r["recursive"][g], rec)
+        self.num(r["direct"][28], "0.41")
+        self.assertTrue(r["recursive"][1] < r["recursive"][7] < r["recursive"][14] < r["recursive"][28])
+        self.assertTrue(all(v > 0.387 for g in (1, 7, 14, 28) for v in (r["direct"][g], r["recursive"][g])))
+
+    @reference_numbers
+    def test_ts_a3_interval_recalibration(self):
+        r = SM.interval_recalibration()
+        for v, printed in ((100 * r["val_above"], "10.4"), (100 * r["val_below"], "13.7"), (100 * r["val_above_slow"], "7.1"),
+                           (100 * r["val_below_slow"], "46.4"), (r["shift_upper"], "0.50"),
+                           (100 * r["before"]["coverage"], "70.6"), (100 * r["after"]["coverage"], "78.7"),
+                           (100 * r["before"]["coverage_slow"], "32.1"), (100 * r["after"]["coverage_slow"], "92.0"),
+                           (100 * r["after_by_group"]["coverage_slow"], "81.3"), (100 * r["after_by_group"]["coverage"], "77.3")):
+            self.num(v, printed)
+        self.assertLess(abs(r["shift_lower"]), 1e-4)
+        self.assertGreater(r["after"]["coverage_slow"], 0.9)
+
+    # ------------------------------------------------------------ every printed number is accounted for
+    def test_zz_every_printed_number_is_accounted_for(self):
+        from aiguide.refplatform import on_reference
+        if not on_reference():
+            self.skipTest("REFPLATFORM: the platform-bound tests above did not run")
+        printed = set()
+        for text in TEXTS.values():
+            for _, body in BLOCK.findall(text):
+                printed |= set(re.findall(r"\\num\{([^}]*)\}", body))
+        # blocks of other parts of this fragment are included in TEXTS: only the [A] blocks of this appendix matter
+        missing = sorted(printed - CHECKED - EXEMPT - ALREADY_CHECKED_BY_OTHER_TESTS)
+        self.assertEqual(missing, [], msg="numbers printed in [A] blocks that no test checks")
+
+
+ALREADY_CHECKED_BY_OTHER_TESTS: set = set()
+
 
 if __name__ == "__main__":
     unittest.main()

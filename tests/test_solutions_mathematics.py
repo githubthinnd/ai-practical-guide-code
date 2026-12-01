@@ -4,6 +4,8 @@ import math
 import unittest
 from pathlib import Path
 
+from aiguide.refplatform import reference_numbers
+
 try:
     import numpy as np
     from aiguide import calculus as C, linear_algebra as LA, probability as P, solutions_mathematics as S
@@ -209,6 +211,176 @@ class TestMathematicsAdvancedSolutions(unittest.TestCase):
         self.assertEqual(ST.wald_ci(0, 400), (0.0, 0.0))
         self.assertEqual([r(v, 6) for v in ST.wilson_ci(48, 400)], ["0.091715", "0.155514"])
         self.printed(r"\num{0.009512}", r"\num{0.091715}", r"\num{0.155514}", r"\num{0.12}", "400")
+
+
+@unittest.skipUnless(HAVE, "needs numpy")
+class TestMathematicsApplied(unittest.TestCase):
+    """The [A] solutions: error analyses (collinear columns, a badly scaled feature, a base rate, a flawed experiment) and
+    the experiments the other [A] exercises ask for."""
+
+    def printed(self, *strings):
+        for p, t in TEXTS.items():
+            for s in strings:
+                self.assertIn(s, t, f"{s!r} missing in {p}")
+
+    def num(self, value, text, d=None):
+        """`value` rounds to `text` (a \\num argument) and \\num{text} is in both files."""
+        d = len(text.split(".")[1]) if "." in text else 0
+        self.assertEqual(r(value, d), text)
+        self.printed(f"\\num{{{text}}}")
+
+    @reference_numbers
+    def test_linear_algebra_a1_collinear_ads(self):
+        o = S.collinear_ads()
+        self.num(o["sv"][0], "1820.8")
+        self.num(o["sv"][1], "149.0")
+        self.num(o["sv"][2], "0.0144")
+        self.assertEqual(round(o["cond"] / 1e5, 2), 1.26)
+        self.printed(r"\num{1.26e5}")
+        self.assertGreater(o["corr"], 0.99999)
+        self.printed(r"\num{0.99999}")
+        self.num(o["beta"][1], "-19.1")
+        self.num(o["beta"][2], "22.1")
+        self.num(o["sum"], "3.004")
+        for (a, b), (ta, tb) in zip([(x[1], x[2]) for x in o["boots"]],
+                                    (("-1.19", "4.24"), ("11.17", "-8.11"), ("-3.78", "6.82"))):
+            self.num(a, ta)
+            self.num(b, tb)
+            self.assertTrue(3.03 < a + b < 3.06)
+        self.assertAlmostEqual(o["null"][0], 50, delta=0.1)
+        self.assertAlmostEqual(o["null"][1], 1, places=9)
+        self.assertAlmostEqual(o["null"][2], -1, delta=0.01)
+        self.num(o["cond_std"], "1063")
+        self.num(o["reduced"][1], "3.0005")
+        self.assertAlmostEqual(1520 - 1515, 5)
+
+    def test_linear_algebra_a2_svd_compression(self):
+        o = S.svd_compression()
+        self.assertEqual(o["shape"], (256, 256))
+        for k, store, ratio, err in ((5, 2565, "3.9", "0.0822"), (20, 10260, "15.7", "0.0463"), (50, 25650, "39.1", "0.0350")):
+            self.assertEqual(o[k]["store"], store)
+            self.assertEqual(r(100 * o[k]["ratio"], 1), ratio)
+            self.assertAlmostEqual(o[k]["err"], o[k]["eckart_young"], places=12)
+            self.num(o[k]["err"], err)
+            self.printed(rf"\num{{{store}}}", rf"\num{{{ratio}}}")
+
+    def test_linear_algebra_a3_einsum_attention(self):
+        o = S.einsum_attention()
+        self.assertEqual(tuple(o["shape"]), (2, 3, 4, 4))
+        self.assertLess(o["diff_matmul"], 1e-12)
+        self.assertLess(o["diff_chapter"], 1e-12)
+        self.printed(r"\num{4.4e-16}", "bhtd,bhsd->bhts")
+
+    @reference_numbers
+    def test_calculus_a1_badly_scaled_feature(self):
+        o = S.badly_scaled_gd()
+        self.num(o["eig"][0], "0.0725")
+        self.num(o["eig"][1], "0.954")
+        self.num(o["eig"][2], "1.052")
+        self.assertEqual(round(o["eig"][3] / 1e16, 2), 1.12)
+        self.assertEqual(round(o["kappa"] / 1e17, 2), 1.54)
+        self.printed(r"\num{1.12e16}", r"\num{1.54e17}", r"\num{1.5e17}")
+        self.assertEqual(round(2 / o["eig"][3] * 1e16, 1), 1.8)
+        self.assertAlmostEqual((2.2 - 1) ** 2, 1.44)
+        self.assertEqual(o["div_first_nonfinite"], 1922)
+        self.printed(r"\num{1922}")
+        self.num(o["slow_start"], "6.38")
+        self.num(o["slow_end"], "1.14")
+        self.num(o["opt"], "0.128")
+        self.assertAlmostEqual(o["opt"], o["opt_raw"], places=9)
+        self.assertEqual(round(o["eig"][0] / o["eig"][3] * 1e18, 1), 6.5)
+        self.printed(r"\num{6.5e-18}")
+        self.assertEqual(o["contraction"], 1.0)                        # 1 - 6.5e-18 is 1 in double precision
+        self.assertTrue(all(abs(w) < 1e-11 for w in o["slow_w"][2:]))
+        self.num(o["kappa_std"], "1.10")
+        self.assertEqual(o["std_steps"], 2)
+
+    def test_calculus_a2_value_ops(self):
+        o = S.value_ops_check()
+        self.assertEqual(len(o["points"]), 3)
+        for k in ("tanh", "exp", "log", "composite"):
+            self.assertLess(o[k], 1e-10, msg=k)
+        self.printed(r"\num{1e-10}")
+
+    def test_calculus_a3_condition_steps(self):
+        o = S.condition_steps()
+        for k, rho, formula, steps, approx in ((10, "0.818", "68.85", 69, "76.0"), (100, "0.980", "690.75", 691, "697.7"),
+                                              (1000, "0.998", "6907.8", 6908, "6914.7")):
+            self.assertAlmostEqual(o[k]["eta"], 2 / (1 + k), places=12)
+            self.num(o[k]["rho"], rho)
+            self.assertEqual(o[k]["steps"], steps)
+            self.assertEqual(math.ceil(o[k]["formula"]), steps)
+            self.assertEqual(r(o[k]["formula"], len(formula.split(".")[1])), formula)
+            self.num(o[k]["approx"], approx)
+            self.printed(rf"\num{{{formula}}}")
+        self.printed(r"\num{68.8}", r"\num{690.8}", r"\num{6907.8}", "$69$", "$691$", r"\num{6908}")
+
+    def test_probability_a1_defect_ppv(self):
+        o = S.defect_ppv()
+        self.num(o["ppv"], "0.1656")
+        self.assertEqual((o["defects"], o["caught"]), (200, 198))
+        self.assertAlmostEqual(o["false_alarms"], 998, places=6)
+        self.assertAlmostEqual(o["caught"] + o["false_alarms"], 1196, places=6)
+        self.num(o["ppv_balanced"], "0.99")
+        self.printed(r"\num{1196}", "$198$", "$998$")
+
+    def test_probability_a2_monte_carlo(self):
+        o = S.revenue_mean_tail_mc()
+        self.num(o["est"], "0.0267")
+        self.num(o["se"], "0.00051")
+        self.num(o["exact"], "0.025756")
+        self.num(o["normal"], "0.0218")
+        self.num(o["z_exact"], "1.85")
+        self.num(o["z_normal"], "9.6")
+        self.assertTrue(abs(o["z_exact"]) < 2 < abs(o["z_normal"]))
+        self.assertTrue(0.15 < (o["exact"] - o["normal"]) / o["exact"] < 0.16)
+
+    def test_probability_a3_map_vs_mle(self):
+        o = S.map_vs_mle()
+        for n, mp, gap in ((10, "0.6667", "0.0333"), (100, "0.6961", "0.00392"), (1000, "0.6996", "0.000399")):
+            self.num(o[n]["map"], mp)
+            self.num(o[n]["gap"], gap)
+            self.assertAlmostEqual(o[n]["gap"], 0.4 / (n + 2), places=12)
+            self.assertAlmostEqual(o[n]["gap"], o[n]["gap_formula"], places=12)
+        self.assertAlmostEqual(8 / 12, o[10]["map"], places=12)
+        self.assertAlmostEqual(701 / 1002, o[1000]["map"], places=12)
+
+    def test_statistics_a1_report_issues(self):
+        o = S.report_issues()
+        self.num(o["fwer"], "0.537")
+        self.assertAlmostEqual(o["expected_false"], 0.75)
+        self.num(o["bonferroni"], "0.0033")
+        self.num(100 * o["peeking"][0], "4.25")
+        self.num(100 * o["peeking"][1], "18.7")
+        self.printed(r"\num{0.75}")
+
+    def test_statistics_a2_sample_sizes(self):
+        o = S.sample_size_table()
+        for (e, pw), n in {(0.0025, 0.8): 122121, (0.005, 0.8): 31231, (0.01, 0.8): 8155,
+                           (0.0025, 0.9): 163485, (0.005, 0.9): 41810, (0.01, 0.9): 10918}.items():
+            self.assertEqual(o[(e, pw)], n)
+            self.printed(rf"\num{{{n}}}")
+        self.assertEqual(r(o[(0.0025, 0.8)] / o[(0.005, 0.8)], 1), "3.9")
+        self.assertEqual(r(o[(0.005, 0.8)] / o[(0.01, 0.8)], 1), "3.8")
+        self.assertEqual(r(o[(0.005, 0.9)] / o[(0.005, 0.8)], 2), "1.34")
+        self.printed(r"\num{3.9}", r"\num{3.8}", r"\num{1.34}")
+
+    @reference_numbers
+    def test_statistics_a3_paired_bootstrap(self):
+        o = S.paired_bootstrap_auc()
+        self.num(o["auc_a"], "0.779")
+        self.num(o["auc_b"], "0.731")
+        self.num(o["diff"], "0.048")
+        self.num(o["paired"][0], "0.014")
+        self.num(o["paired"][1], "0.082")
+        self.num(o["independent"][0], "-0.019")
+        self.num(o["independent"][1], "0.116")
+        self.num(o["sd_paired"], "0.0175")
+        self.num(o["sd_independent"], "0.0353")
+        self.num(o["corr"], "0.75")
+        self.assertGreater(o["paired"][0], 0)
+        self.assertLess(o["independent"][0], 0)
+        self.assertGreater(o["sd_independent"] / o["sd_paired"], 1.9)
 
 
 if __name__ == "__main__":

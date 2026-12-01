@@ -552,5 +552,400 @@ class TestAdvancedMultimodal(Base):
         self.present("\\pycode[firstline=262,lastline=277]{aiguide/solutions_llm.py}")
 
 
+
+# ================================================================ [A] exercises
+def _pct(x):
+    return 100 * x
+
+
+class TestA_NLP(Base):
+    def test_a1_normalization(self):
+        r = S.nfc_miss_demo()
+        self.assertEqual({k for k, (nfc, _) in r.items() if not nfc}, {"tone", "nbsp", "case", "zwsp"})
+        self.assertTrue(all(fixed for _, fixed in r.values()))
+        self.assertEqual(S.normalize_tone_placement("hoà khoẻ thuý hoàn thuyền"), "hòa khỏe thúy hoàn thuyền")
+        self.present("\\texttt{search\\_normalize}")
+
+    def test_a2_smoothing(self):
+        r100, r3000 = S.choose_smoothing(100), S.choose_smoothing(3000)
+        for r, test_s, vals in ((r100, "6.103", ("6.404", "6.241", "6.105", "6.085", "6.195", "6.633")),
+                                (r3000, "5.881", ("5.887", "5.883", "5.879", "5.878", "5.879", "5.888"))):
+            self.assertEqual(r["best_k"], 0.3)
+            self.assertEqual(r["oracle_k"], 0.3)
+            self.printed(r["test_at_best"], test_s)
+            for k, v in zip(S.SMOOTHING_KS, vals):
+                self.printed(r["val"][k], v)
+        spread = lambda r: max(r["test"].values()) - min(r["test"].values())
+        self.printed(spread(r100), "0.539")
+        self.printed(spread(r3000), "0.011")
+        self.assertEqual((r100["unseen_bigrams"], r3000["unseen_bigrams"]), (57, 28))
+        self.present("$57$")
+        self.present("$28$")
+        for n in (100, 3000):
+            self.assertEqual(S.choose_smoothing(n, source_alpha=1.0)["best_k"], 1.0)
+
+    def test_a3_token_cost(self):
+        r = S.token_cost_by_merges((50, 100, 200, 400))
+        want = {50: ((711, 418, "1.70"), (467, 565, "0.83"), (505, 447, "1.13")),
+                100: ((709, 362, "1.96"), (399, 562, "0.71"), (438, 426, "1.03")),
+                200: ((704, 313, "2.25"), (349, 544, "0.64"), (375, 370, "1.01")),
+                400: ((701, 288, "2.43"), (287, 539, "0.53"), (337, 313, "1.08"))}
+        for m, rows in want.items():
+            for name, (v, e, ratio) in zip(("en", "vi", "mix"), rows):
+                self.assertEqual(r[m][name][:2], (v, e))
+                self.printed(r[m][name][2], ratio)
+                self.present(f"${v}/{e}$ (\\num{{{ratio}}})")
+            self.assertEqual(r[m]["bytes"][:2], (747, 594))
+        self.printed(r[50]["bytes"][2], "1.26")
+
+
+class TestA_Transformer(Base):
+    @reference_numbers
+    def test_a1_flipped_mask(self):
+        r = SM.flipped_mask_experiment()
+        self.assertTrue(r["tril"]["causal_test"])
+        self.assertFalse(r["triu"]["causal_test"])
+        for step, s in ((100, "0.1536"), (200, "0.1312"), (300, "0.1108")):
+            self.printed(r["triu"]["loss"][step], s)
+        self.printed(r["tril"]["loss"][300], "0.9760")
+        self.assertLess(r["triu"]["loss"][300], 0.678070)
+        self.assertEqual((r["triu"]["acc_train"], r["triu"]["acc_test"]), (0.0, 0.0))
+        self.assertEqual(set(r["triu"]["gen"].values()), {"111"})
+        self.assertEqual(r["tril"]["gen"], {"3+5=": "9\n", "7+9=": "15\n", "2+2=": "4\n"})
+        self.assertEqual(round(r["tril"]["acc_train"] * 80), 36)
+        self.present("$36/80$")
+
+    @reference_numbers
+    def test_a2_rope(self):
+        import torch
+        r = S.rope_summary(run=SM.rope_vs_learned)
+        self.printed(r["rope"][0], "42.5")
+        self.printed(r["rope"][1], "22.6")
+        self.printed(r["learned"][0], "49.5")
+        self.printed(r["learned"][1], "25.4")
+        self.assertEqual((min(r["learned"][2]), max(r["learned"][2])), (5.0, 90.0))
+        self.assertEqual(sorted(set(r["learned"][3]) | set(r["rope"][3])), [98.75, 100.0])
+        self.printed(98.75, "98.75")
+        self.printed(r["diff"][0], "-7.0")
+        self.printed(r["diff"][1], "38.6")
+        se = r["diff"][1] / math.sqrt(len(r["diff"][2]))
+        self.printed(se, "12.2")
+        self.printed(r["diff"][0] / se, "-0.57")
+        self.assertEqual(r["params"], (58032, 57264))
+        self.assertEqual(58032 - 57264, 16 * 48)
+        self.assertEqual(r["learned"][2][0], 45.0)                 # seed 0, one thread: 9/20
+        self.present("$9/20$")
+        # the rotation only sees offsets: same score at (3, 5) and (10, 12)
+        cos, sin = S._rope_tables(16, 24)
+        q, k = torch.randn(24), torch.randn(24)
+        rot = lambda x, m: S.apply_rope(x.expand(16, 24), cos, sin)[m]
+        self.assertAlmostEqual((rot(q, 3) @ rot(k, 5)).item(), (rot(q, 10) @ rot(k, 12)).item(), places=4)
+
+    def test_a3_residual_scaling(self):
+        want = {2: ("0.0415", "0.0319", "0.0284"), 8: ("0.0703", "0.0328", "0.0290"), 16: ("0.0958", "0.0324", "0.0285")}
+        got = {}
+        for L, (plain, scaled, embed) in want.items():
+            a, x0 = S.residual_std_at_init(L, False)
+            b, x0b = S.residual_std_at_init(L, True)
+            self.printed(a, plain)
+            self.printed(b, scaled)
+            self.printed(x0, embed)                  # the embedding std depends on the depth only through the init draw
+            self.assertAlmostEqual(x0, 2 ** 0.5 * 0.02, delta=0.001)
+            self.assertAlmostEqual(x0, x0b, places=12)
+            got[L] = a
+        self.printed(got[16] / got[2], "2.31")
+
+
+class TestA_Pretraining(Base):
+    def test_a1_contamination_numbers(self):
+        self.printed((1.2893 - 0.9767) / 0.0407, "7.7")
+        for s in ("0.9767", "1.2893", "0.0407", "1.2969", "1.3309"):
+            self.present(f"\\num{{{s}}}")
+
+    def test_a2_holdout_fit(self):
+        r = S.holdout_scaling_fit()
+        f, x = r["free"], r["fixed"]
+        self.printed(f["E"], "-0.434")
+        self.printed(f["alpha"], "0.404")
+        self.printed(f["beta"], "0.085")
+        self.printed(x["alpha"], "0.760")
+        self.printed(x["beta"], "0.703")
+        for n, a, b in ((2144, "1.394", "1.588"), (7360, "1.244", "1.414"), (27008, "1.149", "1.344"),
+                        (103168, "1.091", "1.317")):
+            self.printed(f["pred"][n], a)
+            self.printed(x["pred"][n], b)
+        self.printed(f["rmse"], "0.056")
+        self.printed(x["rmse"], "0.072")
+        self.printed(f["rmse_holdout"], "0.121")
+        self.printed(x["rmse_holdout"], "0.130")
+        self.printed(x["max_err"], "0.225")
+        self.assertEqual(sum(f["pred"][n] < S.GRID_H for n in S.GRID_N), 3)
+        self.assertTrue(all(x["pred"][n] > S.GRID_PRINTED[n][3] for n in S.GRID_N))
+
+    @reference_numbers
+    def test_a3_key_value_lookup(self):
+        runs = {(L, lr): SM.kv_lookup_curve(L, lr, steps=20000, every=2000) for L, lr in ((1, 3e-4), (1, 1e-3), (2, 3e-4),
+                                                                                          (2, 1e-3))}
+        runs6 = {(L, lr): SM.kv_lookup_curve(L, lr, steps=6000, every=1000) for L in (1, 2) for lr in (3e-4, 1e-3, 3e-3)}
+        table = {(1, 3e-4): ("1.153", "0.679", "0.386", "0.249"), (1, 1e-3): ("1.567", "1.541", "1.203", "0.415"),
+                 (2, 3e-4): ("1.561", "1.542", "1.203", "0.0012"), (2, 1e-3): ("1.570", "1.543", "1.531", "1.544"),
+                 (1, 3e-3): ("1.582", "1.551", None, None), (2, 3e-3): ("1.593", "1.525", None, None)}
+        for key, vals in table.items():
+            if key in runs:
+                d = {s: a for s, a, _ in runs[key]}
+                for step, v in zip((2000, 6000, 12000, 20000), vals):
+                    self.printed(d[step], v)
+                d6 = {s: a for s, a, _ in runs6[key]}
+                self.assertAlmostEqual(d6[2000], d[2000], places=5)      # same seed, same first steps
+            else:
+                d6 = {s: a for s, a, _ in runs6[key]}
+                self.printed(d6[2000], vals[0])
+                self.printed(d6[6000], vals[1])
+        d = {s: a for s, a, _ in runs[(2, 3e-4)]}
+        self.printed(d[14000], "0.0072")
+        firsts = [b for r in list(runs.values()) + list(runs6.values()) for s, _, b in r if s > 0]
+        self.assertGreater(min(firsts), 2.075)
+        self.assertLess(max(firsts), 2.245)
+        ref = S.kv_context_reference()
+        self.printed(ref["context_set"], "1.250")
+        self.printed(ref["first_bayes"], "2.079")
+        self.assertEqual(round(100 * ref["repeated_share"]), 47)
+        self.present("$47\\%$")
+
+
+class TestA_Inference(Base):
+    @classmethod
+    def setUpClass(cls):
+        if HAVE:
+            from aiguide import inference, pretraining
+            cls.MI = memo_module(inference)
+            cls.lang = pretraining.Language()
+
+    @reference_numbers
+    def test_a1_cache_mask(self):
+        model, _ = self.MI.chapter_model()
+        r = S.cache_bug_table(model)
+        self.assertLess(max(r["correct"].values()), 1e-5)
+        self.assertEqual(r["tril0"]["whole"], 0.0)
+        self.assertEqual(r["single"]["whole"], 0.0)
+        self.assertLess(r["single"]["decode"], 1e-5)
+        self.printed(r["correct"]["decode"], "4.8e-6")
+        self.printed(r["correct"]["chunks"], "3.3e-6")
+        self.printed(r["single"]["decode"], "4.8e-6")
+        self.printed(r["tril0"]["decode"], "7.44")
+        self.printed(r["tril0"]["chunks"], "6.69")
+        self.printed(r["single"]["chunks"], "6.69")
+        import torch
+        self.assertEqual(torch.ones(1, 5, dtype=torch.bool).tril().tolist(), [[True, False, False, False, False]])
+
+    @reference_numbers
+    def test_a2_gpt_beam(self):
+        model, _ = self.MI.chapter_model()
+        r = SM.gpt_beam_table(model, self.lang.P)
+        for w, gap, med, opt in ((1, "1.881", "1.026", "3.5"), (2, "1.204", "0.340", "32.8"), (4, "1.028", "0.158", "40.6"),
+                                 (8, "1.000", "0.127", "46.9")):
+            self.printed(r[w]["gap"], gap)
+            self.printed(r[w]["median_gap"], med)
+            self.printed(100 * r[w]["optimal"], opt)
+        self.assertEqual([r[w]["impossible"] for w in (1, 2, 4, 8)], [0, 0, 1, 1])
+        self.printed(r[1]["model_score"], "-8.025")
+        self.printed(r[8]["model_score"], "-7.354")
+        import numpy as np
+        self.printed(100 * float(np.mean(self.lang.P == 0)), "14.9")
+        # width 1 is greedy decoding on the GPT
+        from aiguide import inference as inf
+        import torch
+        with torch.no_grad():
+            cont, _ = S.gpt_beam(model, (3, 7), 10, 1)
+            g = inf.generate(model, torch.tensor([[3, 7]]), 10, inf.picker(greedy=True))
+        self.assertEqual(list(cont), g[0, 2:].tolist())
+
+    @reference_numbers
+    def test_a3_gpt_draft(self):
+        from aiguide import pretraining as pt
+        target, n = self.MI.chapter_model()
+        draft, nd = SM.draft_gpt()
+        self.assertEqual((n, nd), (105216, 2400))
+        self.printed(pt.evaluate(draft, self.lang.test, 64), "1.497")
+        self.printed(pt.evaluate(target, self.lang.test, 64), "1.280")
+        a = S.gpt_acceptance(target, draft, self.lang.test)
+        self.printed(a, "0.7845")
+        r = SM.gpt_speculative(target, draft, self.lang.P)
+        from aiguide.inference import expected_tokens
+        for g, pred, meas, tv in ((1, "1.785", "1.776", "0.0557"), (2, "2.400", "2.371", "0.0593"),
+                                  (4, "3.262", "3.178", "0.0533"), (8, "4.118", "3.990", "0.0593")):
+            self.printed(expected_tokens(a, g), pred)
+            self.printed(r[g]["tokens_per_call"], meas)
+            self.printed(r[g]["tv"], tv)
+        self.printed(100 * (1 - r[1]["tokens_per_call"] / expected_tokens(a, 1)), "0.5")
+        self.printed(100 * (1 - r[8]["tokens_per_call"] / expected_tokens(a, 8)), "3.1")
+        self.printed(r["plain7"], "0.0536")
+        self.printed(r["plain8"], "0.0569")
+
+
+class TestA_PostTraining(Base):
+    def test_a1_table_numbers(self):
+        from aiguide import post_training as post
+        o = post.overoptimization()
+        rows = {x["beta"]: x for x in o["rows"]}
+        self.printed(rows[0.1]["kl"], "3.273")
+        self.printed(rows[0.02]["kl"], "5.284")
+        self.printed(rows[0.1]["true"], "3.452")
+        self.printed(rows[0.02]["true"], "2.837")
+        self.printed(rows[0.02]["gold_true"], "3.654")
+        a = post.ai_feedback_experiment()
+        self.printed(a["ai_10k"]["w_verbosity"], "0.70")
+        self.printed(a["ai_10k"]["true"], "1.906")
+        self.printed(a["human_1k"]["true"], "3.262")
+
+    def test_a2_judge_bias(self):
+        from aiguide import post_training as post
+        a = post.ai_feedback_experiment()
+        b = S.ai_feedback_bias(1.0)
+        for k in ("human_1k", "ai_10k"):
+            self.assertAlmostEqual(a[k]["true"], b[k]["true"], places=12)
+        z = S.ai_feedback_bias(0.0)
+        self.printed(z["ai_10k"]["true"], "3.159")
+        self.printed(z["human_1k"]["true"], "3.262")
+        r = SM.judge_bias_curve()
+        self.printed(r["human"][0], "3.169")
+        self.printed(r["human"][1], "0.119")
+        for c, (m, sd, agree, w4, wins) in {0.0: ("3.184", "0.037", "1.000", "-0.10", 9),
+                                             0.1: ("2.993", "0.043", "0.978", "-0.02", 3),
+                                             0.25: ("2.726", "0.034", "0.951", "0.10", 0),
+                                             0.5: ("2.429", "0.030", "0.899", "0.29", 0),
+                                             1.0: ("1.923", "0.022", "0.807", "0.69", 0),
+                                             2.0: ("1.518", "0.004", "0.686", "1.53", 0)}.items():
+            self.printed(r[c]["ai"][0], m)
+            self.printed(r[c]["ai"][1], sd)
+            self.printed(r[c]["agree"], agree)
+            self.printed(r[c]["w4"], w4)
+            self.assertEqual(r[c]["wins"], wins)
+            self.present(f"${wins}/20$")
+        self.assertEqual(r["bracket"], (0.0, 0.025))
+        self.printed(r["crossing"], "0.008")
+
+    def test_a3_lora_sizes(self):
+        r = S.lora_by_n()
+        for n, vals in {100: ("0.918", None, "0.042", None, None), 400: ("0.092", "0.388", "0.0051", "0.016", "0.032"),
+                        2000: ("0.017", "0.406", "0.0011", "0.0027", "0.0056")}.items():
+            for k, v in zip(("full", 1, 2, 4, 8), vals):
+                if v:
+                    self.printed(r[n][k], v)
+        for n, g in ((100, "0.876"), (400, "0.087"), (2000, "0.016")):
+            self.printed(r[n]["gap"], g)
+        self.printed(r[400][1], "0.39")
+        self.printed(r[100][1], "0.42")
+        self.assertEqual(round(r[400]["full"] / r[2000]["full"]), 5)
+
+
+class TestA_Prompting(Base):
+    def test_a1_injection(self):
+        r = S.injection_demo()
+        self.assertEqual(r["vulnerable"], {"result": "sent"})
+        self.assertIn("not permitted", r["no_permission"]["error"])
+        self.assertIn("not in", r["schema"]["error"])
+        self.assertEqual(len(r["sent"]), 1)
+        self.assertIn("[removed delimiter]", r["fenced"])
+        self.present("\\texttt{[removed delimiter]}")
+
+    @reference_numbers
+    def test_a2_reversed_digits(self):
+        sizes = {2: (250, 500, 1000, 2000), 4: (1000, 2000, 4000, 8000)}
+        want = {(2, 250): ("0.1010", "0.053", "0.175"), (2, 500): ("0.6900", "0.382", "0.950"),
+                (2, 1000): ("0.9888", "0.979", "0.998"), (2, 2000): ("0.9998", "0.999", "1.000"),
+                (4, 1000): ("0.6150", "0.040", "0.9925"), (4, 2000): ("0.9974", "0.9945", "1.000"),
+                (4, 4000): ("0.9684", "0.8875", "1.000"), (4, 8000): ("0.6270", "0.0115", "0.9995")}
+        got = {}
+        for nd, ns in sizes.items():
+            for n in ns:
+                accs = [SM.train_reversed_adder(nd, n, seed=s) for s in range(5)]
+                got[(nd, n)] = accs
+                m, lo, hi = want[(nd, n)]
+                self.printed(sum(accs) / 5, m)
+                self.printed(min(accs), lo)
+                self.printed(max(accs), hi)
+        self.assertTrue(all(a > 0.95 for a in got[(2, 1000)]) and not all(a > 0.95 for a in got[(2, 500)]))
+        self.assertTrue(all(a > 0.95 for a in got[(4, 2000)]) and not all(a > 0.95 for a in got[(4, 1000)]))
+        self.assertEqual(sorted(got[(4, 1000)])[:2], [0.04, 0.1005])
+        self.printed(0.1005, "0.1005")
+        self.assertEqual(sorted(got[(4, 8000)])[:2], [0.0115, 0.126])
+        self.printed(0.126, "0.126")
+        self.printed(sum(got[(2, 500)]) / 5, "0.69")
+        self.assertEqual((3000 * 64 // 2000, 3000 * 64 // 8000), (96, 24))
+        self.assertAlmostEqual(SM.train_reversed_adder(3, 1000, seed=0), 0.9985)   # the chapter's cell
+        self.printed(0.9985, "0.9985")
+
+    @reference_numbers
+    def test_a3_eval_size(self):
+        from aiguide import prompting
+        PRM = memo_module(prompting)
+        a, test = PRM.train_adder("plain", 1000, seed=0)
+        b, _ = PRM.train_adder("plain", 1000, seed=4)
+        ra, rb = prompting.correctness(a, "plain", test), prompting.correctness(b, "plain", test)
+        B = sum(x and not y for x, y in zip(ra, rb))
+        C = sum(y and not x for x, y in zip(ra, rb))
+        self.assertEqual((sum(ra), sum(rb), B, C), (1686, 1724, 189, 227))
+        r = S.compare_with_replacement(ra, rb)
+        self.printed(r[1000]["b_ahead"], "0.8945")
+        self.printed(r[1000]["significant"], "0.2335")
+        self.printed(r[2000]["b_ahead"], "0.97")
+        self.printed(r[2000]["significant"], "0.453")
+        n = S.mcnemar_sample_size(B, C, 2000)
+        self.printed(n["psi"], "0.208")
+        self.printed(n["delta"], "0.019")
+        self.printed(n["za"], "1.959964")
+        self.printed(n["zb"], "0.841621")
+        self.assertEqual(round(n["paired"]), 4520)
+        self.present("\\num{4520}")
+        self.printed(S.compare_with_replacement(ra, rb, sizes=(4520,))[4520]["significant"], "0.786")
+        self.assertEqual(round(S.unpaired_sample_size(0.843, 0.862)), 5464)
+        self.present("\\num{5464}")
+        self.assertEqual(round(100 * (1 - n["psi"])), 79)
+
+
+class TestA_Multimodal(Base):
+    def test_a1_table_numbers(self):
+        for s in ("99.5", "25.9", "94.8", "31.0"):
+            self.present(f"\\num{{{s}}}\\%")
+
+    @reference_numbers
+    def test_a2_existence(self):
+        from aiguide import multimodal
+        model = memo_module(multimodal).train_clip(steps=3000, seed=0)
+        r = S.existence_tradeoff(S.existence_scores(model))
+        self.printed(r["th95"], "0.621")
+        _, rnd, sim = r["curve"][0.621]
+        self.printed(100 * rnd, "6.2")
+        self.printed(100 * sim, "14.7")
+        for t, (p, a, b) in {0.5: ("99.3", "11.4", "27.1"), 0.6: ("95.6", "6.9", "16.1"), 0.7: ("93.4", "4.3", "10.6"),
+                             0.8: ("85.7", "1.9", "5.5"), 0.9: ("75.7", "0.8", "2.1")}.items():
+            for v, s in zip(r["curve"][t], (p, a, b)):
+                self.printed(100 * v, s)
+        c = r["chosen"]
+        self.printed(c["threshold"], "0.810")
+        self.printed(100 * c["recall"], "84.3")
+        self.printed(100 * c["false_similar"], "4.98")
+        self.printed(100 * c["false_random"], "1.75")
+        self.assertLess(c["false_similar"], 0.05)
+
+    def test_a3_xy_threshold(self):
+        r = S.xy_threshold_sweep()
+        want = {10.0: (100, 100, 13, 2.5, 0.5, 0, 0, 0), 20.0: (100, 100, 100, 100, 13, 2.5, 0.5, 0),
+                40.0: (100,) * 8}
+        for g, row in want.items():
+            for gx, v in zip(range(5, 41, 5), row):
+                self.assertAlmostEqual(100 * r[(g, gx)], v, places=9)
+            self.assertEqual(r[(g, "auto")], 1.0)
+        import numpy as np
+        for g, lo, hi in ((10.0, "5.0", "13.3"), (20.0, "10.0", "18.3"), (40.0, "20.0", "28.3")):
+            rng = np.random.default_rng(0)
+            gs = [S.auto_gap_x(S.mm.make_page(rng, g, bool(i % 2))[0], 8) for i in range(200)]
+            self.printed(min(gs), lo)
+            self.printed(max(gs), hi)
+            self.assertLess(max(gs), g + 1e-9 + 40)
+        self.present("$\\num{2.5}$ & $\\num{0.5}$")
+
+
 if __name__ == "__main__":
     unittest.main()

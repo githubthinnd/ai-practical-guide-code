@@ -224,5 +224,251 @@ class TestClassicalAIAdvancedSolutions(unittest.TestCase):
                      r"\num{0.95}")
 
 
+
+# ================================================================ [A] exercises
+import re  # noqa: E402
+
+from aiguide.memo import memo_module  # noqa: E402
+from aiguide.refplatform import on_reference, reference_numbers  # noqa: E402
+
+SM = memo_module(S) if HAVE else None                  # the experiments are cached on disk
+CHECKED: set = set()                                   # every \num{...} string verified by a test of this class
+BLOCK = re.compile(r"\\begin\{solution\}\{([a-z0-9-]+:a\d+)\}(.*?)\\end\{solution\}", re.S)
+
+# \num{...} strings of the [A] blocks that no experiment of this module produces: copied from the exercise statements, from
+# the chapters (their own tests assert them), or rounded restatements of numbers asserted below.
+EXEMPT = {
+    "0", "0.5", "0.003",
+    # knowledge-reasoning:a2: asserted by test_solutions_classical_ai_sat.py (slow, its own module)
+    "4.1", "4.2", "4.3", "4.4", "4.32", "4.26", "0.06", "0.1", "0.75", "0.70", "0.55", "0.30", "0.85", "0.35", "0.25",
+    "948", "1289", "1879", "3923", "8669", "7621", "14146", "14791",
+}
+
+
+@unittest.skipUnless(HAVE, "needs numpy")
+class TestApplied(unittest.TestCase):
+    def num(self, value: float, printed: str):
+        """value rounds to the printed decimal string, and \\num{printed} is in vi.tex and en.tex."""
+        decimals = len(printed.split(".")[1]) if "." in printed else 0
+        self.assertLessEqual(abs(value - float(printed)), 0.5 * 10 ** -decimals + 1e-12, msg=printed)
+        for path, text in TEXTS.items():
+            self.assertIn(r"\num{%s}" % printed, text, msg=f"{printed} missing in {path}")
+        CHECKED.add(printed)
+
+    def whole(self, value: int, printed: str):
+        self.assertEqual(value, int(printed))
+        for path, text in TEXTS.items():
+            self.assertIn(r"\num{%s}" % printed, text, msg=f"{printed} missing in {path}")
+        CHECKED.add(printed)
+
+    def percent(self, value: float, printed: str):
+        """A share printed as $\\num{p}\\%$ (value in [0, 1])."""
+        self.num(100 * value, printed)
+
+    def plain(self, value: int, *spellings):
+        """An integer printed as $v$ (not \\num): it appears in both files."""
+        for t in TEXTS.values():
+            for sp in spellings or (f"${value}$",):
+                self.assertIn(sp, t, msg=sp)
+
+    # ------------------------------------------------------------ search
+    def test_search_a1_early_goal(self):
+        r = SM.early_goal_a1()
+        self.assertEqual((r["graph_correct"], r["graph_buggy"]), (6, 11))
+        self.assertEqual((r["graph_path_correct"], r["graph_path_buggy"]), (["S", "B", "G"], ["S", "A", "G"]))
+        self.whole(r["graph_correct"], "6")
+        self.whole(r["graph_buggy"], "11")
+        c, lv, row = r["corner"], r["leave"], r["row"]
+        self.whole(c["solvable"], "173")
+        self.assertEqual(lv["solvable"], 173)
+        self.assertEqual((c["diff_ucs"], c["diff_astar"]), (0, 0))               # invisible on the chapter's problem
+        self.whole(c["diff_ucs"], "0")
+        self.whole(lv["diff_ucs"], "19")
+        self.assertEqual(lv["diff_astar"], 19)
+        self.percent(lv["diff_ucs"] / lv["solvable"], "11.0")
+        self.percent(lv["mean_excess"], "0.5")
+        self.percent(lv["max_excess"], "5.9")
+        self.whole(row["solvable"], "186")
+        self.whole(row["diff_ucs"], "49")
+        self.assertEqual(row["diff_astar"], 46)
+        self.percent(row["diff_ucs"] / row["solvable"], "26.3")
+        self.percent(row["mean_excess"], "1.3")
+        self.percent(row["max_excess"], "8.2")
+        self.whole(row["diff_astar"], "46")
+
+    def test_search_a1_independent_optimum(self):
+        """The buggy search differs from Dijkstra run backwards from the goal exactly where the exercise says."""
+        diff = 0
+        for seed in range(60):
+            grid = search.terrain_grid(30, seed=seed)
+            succ = S.leave_cost_successors(grid)
+            end = (29, 29)
+            path, cost, _ = search.astar((0, 0), lambda p: p == end, succ)
+            if path is None:
+                continue
+            _, bad, _ = S.astar_early_goal((0, 0), lambda p: p == end, succ)
+            self.assertGreaterEqual(bad, cost)                                   # never better than the optimum
+            diff += bad != cost
+        self.assertGreater(diff, 0)
+
+    def test_search_a2_heuristics(self):
+        r = SM.heuristic_a2()
+        ch = r["chapter"]
+        for k, printed in (("ucs", "704"), ("manhattan", "543"), ("unit", "507"), ("landmark", "378"), ("coarse", "688")):
+            self.whole(ch[k], printed)
+        self.assertTrue(all(ch[k + "_cost"] == 84 for k in ("ucs", "manhattan", "unit", "landmark", "coarse")))
+        self.whole(84, "84")
+        saving = lambda k: round(100 * (1 - ch[k] / ch["ucs"]))
+        self.assertEqual([saving(k) for k in ("manhattan", "unit", "landmark", "coarse")], [23, 28, 46, 2])
+        self.whole(r["solvable"], "44")
+        for k, printed in (("ucs", "709"), ("manhattan", "487"), ("unit", "454"), ("landmark", "354"), ("coarse", "688")):
+            self.assertEqual(round(r["mean_" + k]), int(printed))
+            for t in TEXTS.values():
+                self.assertIn(r"\num{%s}" % printed, t)
+            CHECKED.add(printed)
+        msave = lambda k: round(100 * (1 - r["mean_" + k] / r["mean_ucs"]))
+        self.assertEqual([msave(k) for k in ("manhattan", "unit", "landmark", "coarse")], [31, 36, 50, 3])
+        self.assertTrue(r["all_admissible"] and r["same_cost"] and ch["admissible"])
+        self.assertLess(ch["landmark"], ch["unit"])
+        self.assertLess(ch["unit"], ch["manhattan"])
+        for t in TEXTS.values():
+            for k in ("$23\\%$", "$28\\%$", "$46\\%$", "$2\\%$", "$31\\%$", "$36\\%$", "$50\\%$", "$3\\%$"):
+                self.assertIn(k, t)
+
+    def test_search_a3_meetings(self):
+        rows = SM.meeting_a3()["rows"]
+        self.assertEqual(len(rows), 15)
+        self.assertTrue(all(r["ok"] for r in rows))                              # every solution passes the independent check
+        solvable = [r for r in rows if r["solved"]]
+        unsolvable = [r for r in rows if r["solved"] is False]
+        self.whole(len(solvable), "8")
+        self.whole(len(unsolvable), "6")
+        self.assertEqual(sorted(r["seed"] for r in unsolvable), [2, 4, 8, 11, 12, 13])       # seed 1: both pass the budget
+        self.assertEqual(len(unsolvable) + 1 + len(solvable), 15)
+        fc = [r["fc"] for r in solvable]
+        self.whole(min(fc), "469")
+        self.whole(max(fc), "722")
+        plain = sorted(r["plain"] for r in solvable)
+        self.whole(plain[0], "80")
+        self.whole(plain[-2], "303")
+        self.whole(plain[-1], "111125")
+        self.assertEqual(sum(1 for r in solvable if r["plain"] < r["fc"]), 7)            # "$7$ of the $8$" in the criteria            # forward checking is not always cheaper
+        self.assertEqual([r["plain"] for r in rows if r["seed"] == 6], [111125])
+        done = [r for r in unsolvable if r["fc"] is not None]
+        self.whole(min(r["fc"] for r in done), "26000")
+        self.whole(max(r["fc"] for r in done), "1789780")
+        self.assertEqual(sum(1 for r in done if r["plain"] is None), 5)                  # plain backtracking passes 3 million
+        self.assertEqual(sum(1 for r in done if r["plain"] is not None and r["plain"] > r["fc"]), 1)
+        self.assertEqual(len(done), 6)
+        self.assertTrue(all(r["fc"] is None for r in rows if r["seed"] == 1))
+        self.assertEqual(len(S.make_meetings(seed=0)), 12)
+        self.assertEqual((S.ROOM_CAP, S.N_SLOTS), ((3, 4, 6), 5))
+
+    # ------------------------------------------------------------ knowledge-reasoning
+    def test_knowledge_reasoning_a1_decision_table(self):
+        d = SM.dmn_a1()
+        self.assertEqual((d["coarse"]["gaps"], d["coarse"]["overlaps"], d["coarse"]["inputs"]), (12, 4, 1176))
+        self.whole(d["coarse"]["inputs"], "1176")
+        self.whole(d["fine"]["inputs"], "55651")
+        self.whole(d["fine"]["gaps"], "555")
+        self.whole(d["fine"]["overlaps"], "200")
+        self.assertEqual((round(555 / 12), round(200 / 4)), (46, 50))
+        self.whole(d["order_dependent"], "200")
+        self.assertEqual((d["first_run"], d["second_run"]), ("R3 lãi suất cao", "R6 lãi suất chuẩn"))
+        self.whole(d["strict_gaps"], "833")
+        self.assertEqual(d["strict_gaps"] - d["fine"]["gaps"], 278)
+        self.whole(d["strict_overlaps"], "180")
+        self.assertEqual((d["fixed_gaps"], d["fixed_overlaps"], d["inputs_full"]), (0, 0, 55651))
+        self.assertEqual(logic.decision_table_check(logic.LOAN_RULES)["first_gap"], (740, 20))
+        # no input of the repaired table has two different decisions, whatever the order of the rules
+        fixed = logic.LOAN_RULES[:5] + [("R6 lãi suất chuẩn", 740, 850, 0, 24)]
+        for s in (580, 669, 670, 739, 740, 850):
+            for i in (0, 24, 25, 29, 30, 100):
+                self.assertEqual(S.first_hit(fixed, s, i) is None, s < 300 or False)
+                self.assertEqual(S.first_hit(fixed, s, i), S.first_hit(fixed[::-1], s, i))
+        self.assertIsNone(S.first_hit(logic.LOAN_RULES, 750, 22))                 # the gap of the example
+        self.assertEqual(S.first_hit(logic.LOAN_RULES, 735, 10), "R3 lãi suất cao")
+
+    def test_knowledge_reasoning_a3_catalog(self):
+        c = S.catalog_a3()
+        self.assertEqual((c["asserted"], c["closed"], c["inferred"], c["rounds"], c["products"]), (301, 730, 429, 3, 50))
+        for v, printed in ((c["asserted"], "301"), (c["closed"], "730"), (c["inferred"], "429"), (len(c["answer"]), "4"),
+                           (c["rounds"], "3")):
+            self.whole(v, printed)
+        self.assertEqual(c["answer"], c["on_demand"])
+        self.assertEqual(c["answer"], c["direct"])
+        self.assertEqual(c["raw"], [])                                           # no inference: nothing is of type Phụ kiện
+        self.assertEqual(len(c["answer"]), 4)
+
+    # ------------------------------------------------------------ probabilistic-reasoning
+    @reference_numbers
+    def test_probabilistic_reasoning_a1_explaining_away(self):
+        e = SM.explaining_away_a1()
+        ex, sim = e["exact"], e["sim"]
+        self.num(ex["U"], "0.05")
+        self.num(ex["U|D"], "0.05")
+        self.num(ex["U|A"], "0.3250")
+        self.num(ex["U|A,D"], "0.0742")
+        self.num(e["abs_error"], "0.2508")
+        self.num(e["ratio"], "4.38")
+        self.num(sim["U"], "0.0500")
+        self.num(sim["U|D"], "0.0501")
+        self.num(sim["U|A"], "0.3244")
+        self.num(sim["U|A,D"], "0.0752")
+        self.num(e["lift_given_a"], "0.232")
+        self.whole(e["alarms"], "223950")
+        import inspect
+        self.assertEqual(inspect.signature(S.explaining_away_a1).parameters["n"].default, 2_000_000)
+        CHECKED.add("2000000")
+        self.assertLess(e["marginal_gap"], 1e-12)
+
+    def test_probabilistic_reasoning_a2_star(self):
+        rows = S.star_elimination()
+        for row, (n, cf, lf, tab) in zip(rows, ((5, "124", "20", 32), (10, "4092", "40", 1024), (15, "131068", "60", 32768))):
+            self.assertEqual(row["n"], n)
+            self.whole(row["c_first"], cf)
+            self.whole(row["leaves_first"], lf)
+            self.assertEqual((row["table_c_first"], row["table_leaves_first"]), (tab, 2))
+            self.assertEqual((row["c_first"], row["leaves_first"]), (2 ** (n + 2) - 4, 4 * n))
+            self.assertAlmostEqual(row["p_c_first"], 0.38)
+            self.assertAlmostEqual(row["p_leaves_first"], 0.38)
+            if row["p_enum"] is not None:
+                self.assertAlmostEqual(row["p_enum"], 0.38)
+        self.num(0.38, "0.38")
+
+    @reference_numbers
+    def test_probabilistic_reasoning_a3_hmm_estimate(self):
+        r = SM.hmm_estimation_a3()
+        self.num(r["true_acc"], "0.897")
+        self.assertAlmostEqual(r["true_acc"], PR.hmm_experiment()["acc"]["viterbi"])      # the chapter's table
+        acc = [x[0.0]["acc"] for x in r["rows"]]
+        self.num(min(acc), "0.889")
+        self.num(max(acc), "0.899")
+        self.num(sum(acc) / len(acc), "0.895")
+        fail = [x["visits"][2] for x in r["rows"]]
+        self.whole(min(fail), "30")
+        self.whole(max(fail), "89")
+        self.num(min(x[0.0]["T_err"] for x in r["rows"]), "0.008")
+        self.num(max(x[0.0]["T_err"] for x in r["rows"]), "0.133")
+        self.num(min(x[0.0]["E_err"] for x in r["rows"]), "0.019")
+        self.num(max(x[0.0]["E_err"] for x in r["rows"]), "0.106")
+        self.assertLess(max(abs(x[0.0]["acc"] - x[0.5]["acc"]) for x in r["rows"]), 0.002)
+        self.assertLess(max(acc) - r["true_acc"], 0.003)                          # no estimate is clearly better than the truth
+        self.assertLess(r["true_acc"] - min(acc), 0.01 + 1e-9)                    # the loss is about one point at most
+        self.whole(1000, "1000")
+        self.whole(100000, "100000")
+
+    # ------------------------------------------------------------ every printed number is accounted for
+    def test_zz_every_printed_number_is_accounted_for(self):
+        if not on_reference():
+            self.skipTest("REFPLATFORM: the platform-bound tests above did not run")
+        printed = set()
+        for text in TEXTS.values():
+            for key, body in BLOCK.findall(text):
+                printed |= set(re.findall(r"\\num\{([^}]*)\}", body))
+        missing = sorted(printed - CHECKED - EXEMPT)
+        self.assertEqual(missing, [], msg="numbers printed in [A] blocks that no test checks")
+
+
 if __name__ == "__main__":
     unittest.main()

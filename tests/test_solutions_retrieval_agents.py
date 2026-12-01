@@ -17,6 +17,9 @@ except ImportError:  # pragma: no cover
     S = None
 
 
+from decimal import ROUND_HALF_UP, Decimal  # noqa: E402
+
+
 class Printed(unittest.TestCase):
     def num(self, value, printed, wrap=True):
         """`printed` is the string as typeset; it must equal value rounded to its own decimals, in both files."""
@@ -27,7 +30,11 @@ class Printed(unittest.TestCase):
             self.assertEqual(f"{value:.{decimals}e}".replace("e+", "e").replace("e0", "e"), printed)
         else:
             decimals = len(mant.split(".")[1]) if "." in mant else 0
-            self.assertEqual(f"{value:.{decimals}f}", printed)
+            # Several results are exact decimals ending in 5 (95/400 = 0.2375, 0.5175, 70.05, 0.9985): at such a tie the text may
+            # have been rounded half up or by Python's float formatting (0.2375 -> 0.237). Both are accepted at a tie, and only there.
+            exact = Decimal(repr(round(float(value), 9)))
+            candidates = {f"{value:.{decimals}f}", str(exact.quantize(Decimal(1).scaleb(-decimals), ROUND_HALF_UP))}
+            self.assertIn(printed, candidates)
         token = f"\\num{{{printed}}}" if wrap else f"${printed}$"
         for lang, text in TEX.items():
             self.assertIn(token, text, f"{token} missing from {lang}.tex")
@@ -349,6 +356,218 @@ class TestAdvanced(Printed):
         self.assertAlmostEqual(30 - r["slope"] * 30, 25)        # arriving when the system comes back
         self.assertAlmostEqual(100 * r["window"], 18000)
         self.has("$180$", "$15$", "$25$", r"\num{18000}", "30 - t/6")
+
+
+# ================================================================ [A] exercises
+if S is not None:
+    from aiguide.memo import memo_module
+    from aiguide.refplatform import reference_numbers
+    SM = memo_module(S)                      # experiments that train models are cached on disk, see aiguide/memo.py
+else:  # pragma: no cover
+    def reference_numbers(f):
+        return f
+
+
+class PrintedA(Printed):
+    def tok(self, *tokens):
+        for t in tokens:
+            for lang, text in TEX.items():
+                self.assertIn(t, text, f"{t} missing from {lang}.tex")
+
+    def ints(self, *values):
+        self.tok(*(f"${v}$" for v in values))
+
+
+@unittest.skipIf(S is None, "needs numpy and torch")
+class TestRetrievalAgentsA(PrintedA):
+    @reference_numbers
+    def test_ir_a1_pooling(self):
+        r = SM.information_retrieval_a1()
+        p, u = r["pooled"], r["unjudged"]
+        self.assertEqual(p["queries_kept"], 309)
+        self.ints(309)
+        self.num(p["bm25"][0], "0.719")
+        self.num(p["bm25"][1], "0.850")
+        self.num(p["rerank"][0], "0.949")
+        self.num(p["rerank"][1], "0.822")
+        self.assertGreater(p["bm25"][1], p["rerank"][1])
+        self.assertEqual(u["bm25"], 0.0)
+        self.num(100 * u["zfusion"], "42.6")
+        self.num(100 * u["rerank"], "70.1")
+
+    @reference_numbers
+    def test_ir_a2_depth(self):
+        r = SM.information_retrieval_a2()
+        for d, v in ((10, "0.883"), (20, "0.918"), (30, "0.938"), (50, "0.948"), (100, "0.932")):
+            self.num(r[d]["ndcg"], v)
+            self.assertEqual(r[d]["pairs"], d)
+        self.num(r["fused"], "0.834")
+        self.num(r[50]["ndcg"] - r[20]["ndcg"], "0.030")
+        for v in ("0.88", "0.92", "0.95", "0.93"):
+            self.tok(f"\\num{{{v}}}")
+        best = max((d for d in (10, 20, 50, 100) if d <= 30), key=lambda d: r[d]["ndcg"])
+        self.assertEqual(best, 20)
+
+    @reference_numbers
+    def test_ir_a3_two_alphas(self):
+        r = SM.information_retrieval_a3()
+        self.assertEqual((r["alpha_oov"], r["alpha_other"]), (0.7, 0.0))
+        self.num(r["alpha_oov"], "0.7")
+        self.num(r["all"], "0.992")
+        self.num(r["sem"], "0.989")
+        self.assertEqual(r["id"], 1.0)
+        self.assertEqual(r["oov_by_kind"], {"sem": 0, "id": 100})
+        self.assertEqual(r["n_oov_val"], 100)
+        for v in ("0.834", "0.865", "0.743", "0.061"):
+            self.tok(f"\\num{{{v}}}")
+
+    def test_vs_a1_drift(self):
+        r = S.vector_search_a1()
+        d = r["drift"]
+        self.num(d[("stale", 4)][0], "0.937")
+        self.num(d[("stale", 4)][1], "0.514")
+        self.num(d[("retrained", 4)][1], "0.964")
+        self.num(d[("stale", 8)][1], "0.681")
+        self.assertEqual(d["max_list"], (289, 222))
+        self.assertEqual(d["new_queries"], 42)
+        self.assertEqual(r["lists_mostly_new"], 9)
+        self.assertAlmostEqual(r["new_in_mixed"], 0.96)
+        self.ints(289, 222, 42, 9, "96\\%")
+
+    @reference_numbers
+    def test_vs_a2_curves(self):
+        r = SM.vector_search_a2()
+        self.assertEqual((r["dim"], r["raw_bytes"]), (64, 512000))
+        for p, (rec, cost) in {1: ("0.620", 91), 2: ("0.782", 135), 4: ("0.863", 224), 8: ("0.936", 402),
+                               16: ("0.982", 761)}.items():
+            self.num(r["ivf"][p][0], rec)
+            self.assertEqual(round(r["ivf"][p][1]), cost)
+        table = {8: [("0.942", 121), ("0.976", 169), ("0.994", 263), ("0.998", 447), ("0.999", 758)],
+                 16: [("0.988", 182), ("0.998", 262), ("1.000", 414), ("1.000", 690), ("1.000", 1080)],
+                 32: [("0.998", 302), ("1.000", 436), ("1.000", 665), ("1.000", 1026), ("1.000", 1437)]}
+        for M, row in table.items():
+            for ef, (rec, cost) in zip((10, 20, 40, 80, 160), row):
+                self.num(r["hnsw"][M][ef][0], rec)
+                self.assertEqual(round(r["hnsw"][M][ef][1]), cost)
+                self.tok(f"/ ${cost}$" if cost < 1000 else f"/ $\\num{{{cost}}}$")
+        for M, links, kb in ((8, 27750, "111"), (16, 53465, "214"), (32, 105427, "422")):
+            self.assertEqual(r["hnsw"][M]["links"], links)
+            self.num(links, str(links))
+            self.num(4 * links / 1000, kb)
+
+    @reference_numbers
+    def test_vs_a3_filter_rule(self):
+        r = SM.vector_search_a3()
+        self.assertAlmostEqual(r["s_star"], 0.13)
+        self.num(r["s_star"], "0.13")
+        rows = r["rows"]
+        for s, (n, rec) in {0.5: (4953, "0.995"), 0.2: (1999, "0.983"), 0.15: (1518, "0.973"), 0.13: (1317, "0.956"),
+                            0.12: (1210, "0.931"), 0.1: (1012, "0.868"), 0.05: (505, "0.518"), 0.01: (98, "0.103")}.items():
+            self.assertEqual(rows[s]["allowed"], n)
+            self.num(rows[s]["post_recall"], rec)
+        for s, x in rows.items():
+            self.assertGreaterEqual(x["rule_recall"], 0.95)
+            if x["rule"] == "post":
+                self.assertEqual(round(x["post_cost"]), 700)
+        self.num(700 / 10000, "0.07")
+        self.ints(700)
+
+    def test_rag_a2_budgets(self):
+        r = SM.rag_a2()
+        table = {16: [("0.598", "0.833"), ("0.738", "0.833"), ("0.833", "0.833"), ("0.833", "0.833")],
+                 32: [("0.625", "0.910"), ("0.778", "0.910"), ("0.890", "0.910"), ("0.910", "0.910")],
+                 64: [("0.548", "0.935"), ("0.735", "0.948"), ("0.902", "0.960"), ("0.960", "0.960")],
+                 128: [("0.517", "0.970"), ("0.698", "0.972"), ("0.922", "0.977"), ("0.978", "0.982")],
+                 256: [None, ("0.627", "0.987"), ("0.883", "0.987"), ("0.987", "0.988")]}
+        for c, row in table.items():
+            for b, cell in zip((128, 256, 512, 1024), row):
+                if cell is None:
+                    self.assertNotIn(c, r[b])
+                    continue
+                self.num(r[b][c]["raw"], cell[0])
+                self.num(r[b][c]["rewrite"], cell[1])
+                self.assertEqual(r[b][c]["raw"], r[b][c]["reached_raw"])
+        self.assertEqual([r[b]["best_raw"] for b in (128, 256, 512, 1024)], [32, 32, 128, 256])
+
+    def test_rag_a3_conflicts(self):
+        r = S.rag_a3()
+        self.assertEqual((r["chunks"], r["flagged"], r["true"], r["tp"]), (3130, 206, 206, 206))
+        self.assertEqual((r["precision"], r["recall"]), (1.0, 1.0))
+        self.assertEqual((r["products_flagged"], r["products_updated"]), (103, 106))
+        self.assertEqual(r["product_precision"], 1.0)
+        self.num(r["product_recall"], "0.972")
+        self.num(3130, "3130")
+        self.ints(206, 103, 106, 128)
+
+    def test_a1_double_refund(self):
+        r = S.agents_a1()
+        self.assertEqual(r["old"]["refunded"], 160)
+        self.assertTrue(all("ok" in x for x in r["old"]["replies"]))
+        self.assertEqual(r["new"]["refunded"], 80)
+        self.assertEqual(r["new"]["replies"][1], {"error": "amount must equal the refundable balance"})
+        self.ints(80, 160)
+        self.tok("test\\_a1\\_double\\_refund")
+
+    def test_agents_a2_hybrid(self):
+        r = S.agents_a2()
+        self.num(r["wf_ok"], "0.931")
+        self.num(r["ag_ok"], "0.868")
+        self.num(r["ag_calls"], "4.66")
+        self.num(r["unseen_calls"], "6.45")
+        self.num(r["workflow"]["resolved"], "0.745")
+        self.num(r["workflow"]["calls"], "1.8")
+        self.num(r["agent"]["resolved"], "0.815")
+        self.num(r["agent"]["calls"], "5.02")
+        self.num(r["hybrid"]["resolved"], "0.859")
+        self.num(r["hybrid"]["calls"], "3.03")
+        self.num(0.8 * 2, "1.6")
+        self.assertGreater(r["hybrid"]["resolved"], r["agent"]["resolved"])
+
+    @reference_numbers
+    def test_agents_a3_memory(self):
+        r = SM.agents_a3()
+        for key, vals in (("bm25", ("0.253", "0.260", "0.238", "0.188", "0.165")),
+                          ("bm25_k3", ("0.463", "0.453", "0.460", "0.358", "0.333")),
+                          ("expanded", ("0.950", "0.958", "0.948", "0.958", "0.918")),
+                          ("summary", ("0.7204", "0.2694", "0.1398", "0.0377", "0.0073"))):
+            for age, v in zip((10, 40, 60, 100, 150), vals):
+                self.num(r[key][age], v)
+        self.num(0.95, "0.95")
+
+    def test_wf_a1_claims(self):
+        r = S.workflow_automation_a1()
+        self.num(100 * r[0.8]["auto"], "70.15")
+        self.num(100 * r[0.8]["auto_error"], "6.86")
+        self.num(100 * r[0.8]["auto_rate"], "9.8")
+        self.num(100 * r[0.8]["human_rate"], "29.9")
+        self.num(100 * r[0.8]["blind"], "7.45")
+        from aiguide.workflows import audit_size
+        self.assertEqual(audit_size(0.03), 99)
+        self.ints(99)
+
+    def test_wf_a2_beta(self):
+        r = S.workflow_automation_a2()
+        self.assertEqual((r["n_worst"], r["n_beta"], r["n_sep"]), (385, 323, 57))
+        self.num(r["break_even"], "0.091")
+        self.num(r["b0"], "0.046")
+        self.ints(385, 323, 57)
+
+    @reference_numbers
+    def test_wf_a3_warmup(self):
+        r = S.workflow_automation_a3()
+        self.assertAlmostEqual(r["fluid"], 222)
+        self.assertAlmostEqual(r["base_fluid"], 150)
+        self.assertEqual(round(r["base_sim"]["drain"]), 156)
+        self.num(r["sim"]["drain"], "232.1")
+        self.assertEqual(round(r["sim"]["peak"], -1), 3270)
+        self.num(round(r["sim"]["peak"]), "3275")
+        self.assertAlmostEqual(r["warm_net"], -4)
+        self.assertAlmostEqual(r["backlog_after_warm"], 3240)
+        self.num(r["mu_fluid"], "187.5")
+        self.num(r["mu_sim"], "188.5")
+        self.num(r["drain_at_mu"], "59.55")
+        self.assertEqual(round(100 * 100 / r["mu_fluid"]), 53)
+        self.ints(222, 96, "53\\%")
 
 
 if __name__ == "__main__":

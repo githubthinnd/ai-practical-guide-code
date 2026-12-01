@@ -156,5 +156,218 @@ class TestEnterprise(Printed):
         self.assertAlmostEqual(math.log(0.05) / math.log(0.99), r["exact"])
 
 
+# ================================================================ [A] exercises
+if HAVE:
+    from aiguide.memo import memo_module
+    from aiguide.refplatform import reference_numbers
+    SM = memo_module(S)                      # experiments that train models are cached on disk, see aiguide/memo.py
+else:  # pragma: no cover
+    def reference_numbers(f):
+        return f
+
+
+def pct(x):
+    return 100 * x
+
+
+@unittest.skipUnless(HAVE, "needs numpy, scipy and scikit-learn")
+class TestEnterpriseA(Printed):
+    def test_recommender_a1(self):
+        self.shown("$20\\%$")
+
+    @reference_numbers
+    def test_recommender_a2(self):
+        r = S.recommender_a2()
+        self.num(r["e_min"], "0.040")
+        self.num(r["e_max"], "6.25")
+        self.num(pct(r["density"]), "4.47")
+        self.assertEqual(r["n_obs_min"], 7)
+        self.num(r["n_obs_median"], "115.5")
+        self.assertLess(r["ips_gap"], 1e-12)
+        self.num(r["spearman_naive"], "0.983")
+        self.num(r["spearman_ips"], "0.962")
+        self.num(r["base_naive"], "0.994")
+        self.num(r["base_ips"], "0.989")
+        self.num(r["base_mae_ips"], "0.083")
+        self.num(r["mae_ips"], "0.127")
+        self.num(r["spearman_likes"], "0.671")
+        self.num(r["spearman_likes_e"], "0.610")
+        self.num(r["spearman_naive"], "0.98")
+        self.num(r["spearman_ips"], "0.96")
+
+    @reference_numbers
+    def test_recommender_a3(self):
+        r = SM.recommender_a3()
+        ts, eps = r["ts"], r["eps"]
+        self.num(ts["utility"], "0.166")
+        self.num(eps["utility"], "0.163")
+        self.num(ts["gini"], "0.929")
+        self.num(eps["gini"], "0.911")
+        self.assertEqual((ts["top10_discovered"], eps["top10_discovered"]), (1.0, 1.0))
+        self.num(ts["utility_last"], "0.172")
+        self.num(eps["utility_last"], "0.168")
+        self.num(r["oracle"], "0.173")
+        self.num(r["ts_informed"]["utility"], "0.168")
+        self.num(r["ts_informed"]["gini"], "0.942")
+        self.assertGreater(ts["utility"], eps["utility"])
+
+    def test_document_ai_a1(self):
+        r = S.document_ai_a1()
+        self.num(r["doc"], "0.737")
+        self.num(pct(r["recall"]), "83.3")
+        self.num(pct(r["f1"]), "90.9")
+        self.assertEqual(r["precision"], 1.0)
+        self.num(r["n"], "1118")
+        for t in ("99.6", "19.6", "41.7"):
+            self.shown(f"\\num{{{t}}}")
+
+    def test_document_ai_a2(self):
+        r = SM.document_ai_a2(shuffle=True)
+        self.assertEqual((r["seen"]["exact"]["f1"], r["seen"]["exact"]["wrong"]), (1.0, 0))
+        self.num(pct(r["unseen"]["exact"]["f1"]), "90.9")
+        self.assertEqual(r["unseen"]["exact"]["wrong"], 0)
+        self.num(pct(r["seen"]["fuzzy"]["f1"]), "83.1")
+        self.num(pct(r["unseen"]["fuzzy"]["f1"]), "83.4")
+        self.assertEqual((r["seen"]["fuzzy"]["wrong"], r["unseen"]["fuzzy"]["wrong"]), (152, 149))
+        for g in ("seen", "unseen"):
+            self.assertEqual((r[g]["fuzzy_neg"]["f1"], r[g]["fuzzy_neg"]["wrong"]), (1.0, 0))
+        self.num(r["sims"]["Tổng tiền thanh toán"], "0.5")
+        self.num(r["sims"]["Cộng tiền hàng"], "0.467")
+        self.num(r["sims"]["sub_vs_total"], "0.588")
+        self.num(0.45, "0.45")
+        u = SM.document_ai_a2(shuffle=False)
+        self.assertEqual((u["seen"]["fuzzy"]["wrong"], u["unseen"]["fuzzy"]["wrong"]), (1, 3))
+
+    def test_document_ai_a3(self):
+        r = SM.document_ai_a3()
+        for k in ("digit", "transpose", "separator"):
+            self.assertEqual(r[k]["detected"], 1.0)
+        self.assertEqual(r["times"]["missed"], 1)
+        self.assertEqual(r["all_times"], 0.0)
+        self.assertAlmostEqual(r["all_divide"], 0.45)
+        self.shown("$45\\%$")
+        self.shown("\\num{200000}")
+
+    @reference_numbers
+    def test_vision_a1(self):
+        r = SM.vision_a1()
+        f = r["fixed"]
+        self.num(pct(f[1.0]["fpr"]), "0.92")
+        self.num(pct(f[1.2]["fpr"]), "15.1")
+        self.num(pct(f[1.4]["fpr"]), "24.5")
+        self.assertEqual(f[0.8]["fpr"], 0.0)
+        self.num(pct(f[0.8]["recall"]), "5.5")
+        pi = [r["per_image"][g]["fpr"] for g in r["per_image"]]
+        self.num(pct(min(pi)), "0.92")
+        self.num(pct(max(pi)), "1.02")
+        self.num(pct(max(r["augmented"][g]["fpr"] for g in r["augmented"])), "2.25")
+
+    def test_vision_a2(self):
+        r = SM.vision_a2()
+        for k, (kn, st) in {1: ("0.973", "0.535"), 2: ("0.870", "0.561"), 4: ("0.586", "0.723"),
+                            "max": ("0.960", "0.658")}.items():
+            self.num(r[k]["known"], kn)
+            self.num(r[k]["stain"], st)
+        self.num(r["max"]["stain"], "0.66")
+        self.num(r["max"]["known"], "0.96")
+
+    @reference_numbers
+    def test_vision_a3(self):
+        r = SM.vision_a3()
+        for p, (F, R, cost, none) in {0.001: ("0.41", "74.6", "16.8", "50"), "chapter": ("2.25", "87.8", "53.0", "250"),
+                                      0.02: ("5.01", "91.5", "134.2", "1000")}.items():
+            b = r[p]["best"]
+            self.num(pct(b["fpr"]), F)
+            self.num(pct(b["recall"]), R)
+            self.num(b["cost_per_1000"], cost)
+            self.assertAlmostEqual(r[p]["no_inspection_cost"], float(none))
+        self.num(pct(r["p_fixed"]), "0.051")
+        self.num(pct(r["p_fixed"]), "0.05")
+        self.num(pct(r["recall_f0"]), "47.8")
+        self.assertEqual(r["n_neg"], 978)
+        self.num(-math.log(0.05), "2.996")
+        self.num(pct(r["f_up"]), "0.306")
+        self.num(pct(r["p_strict"]), "0.013")
+
+    @reference_numbers
+    def test_ai_strategy_a1(self):
+        r = S.ai_strategy_a1()
+        from aiguide.strategy import PROJECTS
+        ev = sum(PROJECTS[i][2] * PROJECTS[i][3] - PROJECTS[i][1] for i in r["plans"]["diversified"])
+        self.num(ev, "18.85")
+        self.assertEqual(sum(PROJECTS[i][1] for i in r["plans"]["diversified"]), 13)
+        table = {0.0: {"ratio": ("0.038", 3), "optimal": ("0.063", -1), "moonshot": ("0.424", -15), "diversified": ("0.042", 0)},
+                 0.5: {"ratio": ("0.058", -2), "optimal": ("0.075", -3), "moonshot": ("0.424", -15), "diversified": ("0.042", 0)},
+                 1.0: {"ratio": ("0.087", -9), "optimal": ("0.091", -7), "moonshot": ("0.425", -15), "diversified": ("0.042", 0)}}
+        for rho, rows in table.items():
+            for name, (pl, p5) in rows.items():
+                self.num(r[rho][name]["p_loss"], pl)
+                self.assertEqual(r[rho][name]["p5"], p5)
+        self.shown("\\num{100000}")
+
+    @reference_numbers
+    def test_ai_strategy_a2(self):
+        r = S.ai_strategy_a2()
+        self.num(r["mean"], "-1.01")
+        self.num(r["sd"], "0.19")
+        self.num(r["two_sd"], "0.18")
+        self.assertAlmostEqual(r["noise_free"], -1.0)
+        self.assertEqual(r["cells"], 24)
+        self.assertGreater(r["sd"], r["two_sd"])
+
+    @reference_numbers
+    def test_ai_strategy_a3(self):
+        r = S.ai_strategy_a3()
+        self.num(r["report_hours"], "1866.7")
+        self.num(r["report_hours"], "1867")
+        self.num(r["trend"], "1.8")
+        self.num(-r["naive"], "-2.80")
+        self.num(-r["effect"], "-1.01")
+        self.assertAlmostEqual(r["effect"], 1.01, delta=0.005)
+        self.num(r["sd"], "0.18")
+        self.num(r["effect"], "1.008")
+        self.num(1.008 * 40000 / 60, "672")
+        self.num(r["hours"], "672")
+        self.num(r["lo"], "0.66")
+        self.num(r["hi"], "1.36")
+        self.num(r["hours_lo"], "438")
+        self.num(r["hours_hi"], "906")
+        self.num(r["hours_half"], "336")
+        self.num(1.96, "1.96")
+        self.num(40000, "40000")
+
+    def test_capstone_a1(self):
+        r = S.capstone_a1()
+        self.assertAlmostEqual(r["profit"], r["chapter_profit"])
+        self.num(r["profit"], "33220")
+        self.num(r["target"], "28237")
+        self.num(r["s_new"], "0.269")
+        self.num(pct(r["s_rel"]), "10.3")
+        self.num(r["cd_score"], "0.181")
+        self.num(r["cd_rate"], "0.235")
+        self.num(r["cd_loss"], "4554")
+        self.num(0.30, "0.30")
+
+    def test_capstone_a2(self):
+        r = S.capstone_a2()
+        self.assertEqual((r["points"], r["total"]), ([15, 20, 25, 20, 20], 100))
+        self.shown("$15$, $20$, $25$, $20$")
+
+    @reference_numbers
+    def test_capstone_a3(self):
+        r = SM.capstone_a3()
+        self.num(r["base_auc"], "0.693")
+        self.assertAlmostEqual(r["base_profit"], r["oracle_profit"])
+        self.num(r["oracle_profit"], "33608")
+        self.num(r["a"], "0.246")
+        self.num(r["lr1"], "8.2")
+        self.num(r["auc"], "0.751")
+        self.num(r["profit"], "49937")
+        self.num(r["gain"], "16329")
+        self.num(0.03, "0.03")
+        self.num(0.75, "0.75")
+        self.num(1500, "1500")
+
+
 if __name__ == "__main__":
     unittest.main()
