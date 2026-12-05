@@ -201,5 +201,5 @@ def model_card(seed: int = 0) -> dict:
     return {str(k): v for k, v in rows.items()}
 
 
-RUBRIC = {"Định khung và hồ sơ rủi ro": 15, "Dữ liệu và mô hình nền": 20, "Hệ thống và đánh giá": 25,
+RUBRIC = {"Định khung và hồ sơ rủi ro": 15, "Dữ liệu và mô hình baseline": 20, "Hệ thống và đánh giá": 25,
           "Triển khai, giám sát và vận hành": 20, "Hồ sơ quản trị và báo cáo": 20}
