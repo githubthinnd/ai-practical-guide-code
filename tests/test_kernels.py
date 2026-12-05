@@ -60,7 +60,7 @@ class TestNearestNeighbors(unittest.TestCase):
         self.assertAlmostEqual(r["standardized"], 0.166, delta=HALF)
 
     def test_curse_of_dimensionality(self):
-        for d, e in {1: 0.1, 2: 0.316, 10: 0.794, 100: 0.977}.items():
+        for d, e in {1: 0.1, 2: 0.316, 10: 0.794, 100: 0.977, 1000: 0.998}.items():
             self.assertAlmostEqual(K_raw.edge_for_fraction(0.1, d), e, delta=HALF)
         c = K.distance_contrast()
         for d, v, tol in ((2, 82.1, 0.051), (10, 2.73, 0.0051), (100, 0.442, HALF), (1000, 0.118, HALF)):
