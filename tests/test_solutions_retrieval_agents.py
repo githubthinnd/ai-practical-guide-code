@@ -269,7 +269,7 @@ class TestAdvanced(Printed):
         r = S.pq_bias()
         m = r["model"]
         self.assertAlmostEqual(m["gap"], m["Ee2"], delta=0.03)        # E[ADC] - true = E||e||^2 under the model
-        self.assertAlmostEqual(r["lloyd_true"] - r["lloyd_adc"], r["lloyd_err"], places=6)   # Lloyd: opposite sign
+        self.assertAlmostEqual(r["lloyd_true"] - r["lloyd_adc"], r["lloyd_err"], places=6)   # n2 as stated: E true - E ADC = E e^2
 
     def test_rag_n1_overlap(self):
         for c, f, o in ((128, 12, 0), (128, 12, 5), (64, 12, 4), (16, 4, 2), (128, 12, 10)):

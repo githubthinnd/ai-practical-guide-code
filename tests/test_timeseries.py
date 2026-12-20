@@ -147,6 +147,7 @@ class TestBacktest(unittest.TestCase):
         self.assertGreater((0.537 - 0.412) / (0.537 - 0.387), 0.8)     # the global model closes over 80% of the gap
         self.assertAlmostEqual(r["mase"], 0.721, delta=HALF)
         self.assertLess(r["wape"], TS.backtest()["oracle"]["wape"])
+        self.assertAlmostEqual(0.387 - 0.372, 0.015, delta=1e-9)       # printed margin by which the leaky model beats the oracle
 
     def test_metrics_worked_example(self):
         y_train = np.array([3.0, 5, 4, 6, 5])

@@ -61,6 +61,9 @@ class TestP01(unittest.TestCase):
         self.assertAlmostEqual(float(miss.mean()), 0.0464)
         self.assertAlmostEqual(float(df.churn[miss].mean()), 0.2155, places=4)
         self.assertAlmostEqual(float(df.churn[~miss].mean()), 0.1783, places=4)
+        k1, n1 = int(df.churn[miss].sum()), int(miss.sum())
+        k2, n2 = int(df.churn[~miss].sum()), int((~miss).sum())
+        self.assertAlmostEqual(st.two_prop_test(k1, n1, k2, n2)[2], 0.15, places=2)  # not significant
         x = df.days_since_login.astype(float)
         self.assertAlmostEqual(x.std(), 7.14, places=2)
         self.assertAlmostEqual(x.fillna(x.mean()).std(), 6.98, places=2)

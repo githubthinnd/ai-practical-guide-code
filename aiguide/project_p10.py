@@ -19,12 +19,12 @@ from aiguide import capstone as C
 
 # ---------------------------------------------- risk register: owner, NIST AI RMF function and mitigation of each risk
 MITIGATION = {  # risk name (capstone.RISKS) -> (NIST AI RMF function, mitigation)
-    "Trôi dữ liệu làm mô hình gọi sai khách hàng": ("Measure", "PSI hằng đêm và độ hiệu chuẩn hằng tháng trên nhóm đối chứng"),
+    "Trôi dữ liệu làm mô hình chọn sai khách hàng để gọi": ("Measure", "PSI hằng đêm và độ hiệu chuẩn hằng tháng trên nhóm đối chứng"),
     "Thư ưu đãi do LLM soạn hứa điều kiện sai": ("Manage", "Nhân viên duyệt mọi thư; kiểm toán mẫu hằng tháng"),
     "Lộ dữ liệu khách hàng qua prompt hoặc nhật ký": ("Manage", "Che dữ liệu cá nhân trước prompt; nhật ký không lưu nội dung"),
     "Chênh lệch tỉ lệ được ưu đãi giữa các vùng": ("Measure", "Model card theo vùng kèm khoảng tin cậy, xét lại mỗi quý"),
     "Chi phí API LLM vượt ngân sách": ("Govern", "Hạn mức token hằng tháng và cảnh báo ở 80%"),
-    "Pipeline điểm hằng đêm thất bại không ai biết": ("Manage", "Kiểm tra số dòng và độ tươi, báo người trực"),
+    "Pipeline chấm điểm hằng đêm thất bại mà không ai biết": ("Manage", "Kiểm tra số dòng và độ tươi, báo người trực"),
 }
 
 

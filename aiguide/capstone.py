@@ -100,12 +100,12 @@ def campaign_experiment(capacity_share: float = 0.10, seed: int = 0) -> dict:
 
 # ---------------------------------------------- phase 1: risk register
 RISKS = [  # (risk, annual probability range, impact range in million dong, owner role): illustrative assumptions
-    ("Trôi dữ liệu làm mô hình gọi sai khách hàng", (0.2, 0.6), (200, 1_500), "Trưởng nhóm ML"),
+    ("Trôi dữ liệu làm mô hình chọn sai khách hàng để gọi", (0.2, 0.6), (200, 1_500), "Trưởng nhóm ML"),
     ("Thư ưu đãi do LLM soạn hứa điều kiện sai", (0.05, 0.3), (100, 3_000), "Chủ sản phẩm"),
     ("Lộ dữ liệu khách hàng qua prompt hoặc nhật ký", (0.005, 0.05), (2_000, 30_000), "Trưởng an ninh"),
     ("Chênh lệch tỉ lệ được ưu đãi giữa các vùng", (0.05, 0.2), (300, 5_000), "Pháp chế"),
     ("Chi phí API LLM vượt ngân sách", (0.2, 0.7), (20, 200), "Trưởng vận hành"),
-    ("Pipeline điểm hằng đêm thất bại không ai biết", (0.1, 0.5), (50, 600), "Trưởng nền tảng"),
+    ("Pipeline chấm điểm hằng đêm thất bại mà không ai biết", (0.1, 0.5), (50, 600), "Trưởng nền tảng"),
 ]
 
 

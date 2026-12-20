@@ -17,8 +17,8 @@ def gap_closed(wape_model, wape_naive, wape_oracle):
 
 
 def leak_check(results, oracle="oracle"):
-    """Methods whose backtest WAPE beats the oracle: a leak, since no
-    honest forecast beats the true expected demand on average."""
+    """Methods whose backtest WAPE beats the oracle: a leak for models
+    that estimate the expected demand and cannot beat it without one."""
     best = results[oracle]["wape"]
     return sorted(k for k, r in results.items()
                   if k != oracle and r["wape"] < best)

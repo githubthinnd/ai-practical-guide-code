@@ -170,6 +170,9 @@ class TestMilestones07(Printed):
         self.assertEqual((c["regret_2_month"], c["z_alarm_month"], c["known_at"]), (7, 5, 7))
         self.near(c["regret_at"] * 100, 2.82, 2)
         self.near(c["psi_score_12"], 0.004)
+        # The chosen slice threshold z* = 4 fires in the same month as |z| > 3.
+        self.near(c["z"][5], -4.15, 2)
+        self.assertEqual(next(t for t in sorted(c["z"]) if abs(c["z"][t]) > 4), 5)
         self.assertLessEqual(c["known_at"], c["regret_2_month"] + 2 + 1)   # within a month of the labels arriving
         f = r["fill_bug"]
         self.near(f["false_day"] * 100, 0.036)

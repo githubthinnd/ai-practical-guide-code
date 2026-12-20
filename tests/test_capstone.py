@@ -53,11 +53,11 @@ class TestDataAndDecision(unittest.TestCase):
 class TestRisksAndEvaluation(unittest.TestCase):
     def test_risk_register(self):
         t = C.risk_table()
-        want = [("Trôi dữ liệu làm mô hình gọi sai khách hàng", 234.1, 64.2, 560.4),
+        want = [("Trôi dữ liệu làm mô hình chọn sai khách hàng để gọi", 234.1, 64.2, 560.4),
                 ("Lộ dữ liệu khách hàng qua prompt hoặc nhật ký", 202.9, 22.2, 686.1),
                 ("Chênh lệch tỉ lệ được ưu đãi giữa các vùng", 181.3, 27.9, 539.3),
                 ("Thư ưu đãi do LLM soạn hứa điều kiện sai", 119.5, 10.9, 414.8),
-                ("Pipeline điểm hằng đêm thất bại không ai biết", 54.9, 9.5, 159.3),
+                ("Pipeline chấm điểm hằng đêm thất bại mà không ai biết", 54.9, 9.5, 159.3),
                 ("Chi phí API LLM vượt ngân sách", 31.3, 6.8, 82.4)]
         for (name, mean, (lo, hi), _), (n2, m2, lo2, hi2) in zip(t, want):
             self.assertEqual(name, n2)

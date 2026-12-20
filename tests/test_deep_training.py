@@ -202,6 +202,16 @@ class TestDiagnosis(unittest.TestCase):
         self.assertEqual(dt.dead_relu_fraction(3.0), 6 / 16)
         self.assertEqual(dt.dead_relu_fraction(10.0), 1.0)
 
+    def test_dead_network_constant_floor(self):
+        """With every ReLU dead only the output bias learns: the loss cannot go below a constant prediction."""
+        from aiguide import neural_nets
+        _, y = neural_nets.circles()
+        q = float(y.mean())
+        self.assertAlmostEqual(100 * q, 55.25, places=6)
+        floor = -(q * math.log(q) + (1 - q) * math.log(1 - q))
+        self.assertAlmostEqual(floor, 0.688, places=3)
+        self.assertGreater(dt.lr_sweep(lrs=(10.0,))[10.0], floor)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -403,6 +403,9 @@ class TestServing(unittest.TestCase):
         self.assertAlmostEqual(last["gqa"][1], 39.99, places=2)
         self.assertAlmostEqual(last["gqa"][2] / last["mha"][2], 4.0, places=1)
         self.assertAlmostEqual(1.34e10 / 2 ** 30, 12.5, places=1)
+        cache = {h: INF.kv_cache_bytes(32, h, 128, 2048) for h in (32, 8)}   # bytes per sequence
+        self.assertAlmostEqual(2 * INF.LLAMA7B["n_params"] / cache[32], 12.5, places=1)
+        self.assertAlmostEqual(2 * INF.LLAMA7B["n_params"] / cache[8], 50, delta=0.5)
 
 
 if __name__ == "__main__":

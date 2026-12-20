@@ -214,7 +214,9 @@ class TestViT(unittest.TestCase):
     def test_tokens(self):
         self.assertEqual((224 // 16) ** 2, 196)
         self.assertEqual(16 * 16 * 3, 768)
-        self.assertEqual(196 ** 2, 38416)
+        # ViT prepends a [class] token: 196 patches + 1 = 197 elements in the sequence
+        self.assertEqual(196 + 1, 197)
+        self.assertEqual(197 ** 2, 38809)
         self.assertEqual((24 // 4) ** 2, 36)
 
     @reference_numbers

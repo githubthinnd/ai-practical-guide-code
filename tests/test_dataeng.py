@@ -104,6 +104,13 @@ class TestLabels(unittest.TestCase):
         self.assertAlmostEqual(p1 * p2 + p1 * p3 + p2 * p3, 1.81)
         self.assertAlmostEqual(2 * p1 * p2 * p3, 0.912)
         self.assertAlmostEqual(1.81 - 0.912, 0.898)
+        odds = lambda p: p / (1 - p)
+        self.assertAlmostEqual(odds(p2), 4); self.assertAlmostEqual(odds(p3), 1.5)
+        self.assertAlmostEqual(odds(p2) * odds(p3), 6); self.assertAlmostEqual(odds(p1), 19)
+        # majority beats the best annotator iff odds(p2) * odds(p3) > odds(p1)
+        maj = lambda a, b, c: a * b + a * c + b * c - 2 * a * b * c
+        for a, b, c in ((0.95, 0.80, 0.60), (0.7, 0.68, 0.66), (0.9, 0.6, 0.55), (0.8, 0.75, 0.75)):
+            self.assertEqual(maj(a, b, c) > a, odds(b) * odds(c) > odds(a), (a, b, c))
         self.assertAlmostEqual(3 * 0.81 - 2 * 0.729, 0.972)                      # exercise C3
         self.assertAlmostEqual(0.54 + 0.54 + 0.36 - 2 * 0.324, 0.792)
 

@@ -2,6 +2,7 @@
 scikit-learn in code/.venv). Drift speeds, the serving bug, feedback rates and prices are assumptions stated in the chapter."""
 import math
 import unittest
+from pathlib import Path
 
 try:
     import numpy as np
@@ -115,6 +116,15 @@ class TestSliceMonitor(unittest.TestCase):
         self.assertEqual(b["per_month"], 502)
         for m, want in ((1, 3.45), (2, 4.88), (3, 5.98)):
             close(self, M.expected_z(m, b["per_month"], b["true"], b["buggy"]), want, 2)
+        # the slice sample size quoted from the MLOps chapter (sec:mlops:3) must be the 400 printed there
+        from aiguide import mlops
+        self.assertAlmostEqual(mlops.slice_sample_size(0.20, 0.06), 400, delta=1e-9)
+        self.assertLessEqual(400, b["per_month"])                      # one month of serving supplies that many
+        root = Path(__file__).resolve().parents[2]
+        for lang in ("vi", "en"):
+            text = (root / "book/parts/ai-engineering/monitoring" / f"{lang}.tex").read_text(encoding="utf-8")
+            self.assertIn("about $400$" if lang == "en" else "khoảng $400$", text)
+            self.assertNotIn("$504$", text)
 
     def test_threshold_table(self):
         r = M.slice_table()

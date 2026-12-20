@@ -197,6 +197,8 @@ class TestDistillation(unittest.TestCase):
                 self.assertAlmostEqual(max(v), hi, delta=HALF4)
         self.assertAlmostEqual(0.0657 / 0.0111, 5.92, delta=0.0051)
         self.assertAlmostEqual(0.0111 - 0.0084, 0.0027, places=9)
+        self.assertAlmostEqual(0.0657 - 0.0507, 0.0150, places=9)            # share of the gap due to overfitting
+        self.assertAlmostEqual(0.0657 - 0.0111, 0.0546, places=9)
 
 
 @unittest.skipUnless(HAVE, "needs numpy")

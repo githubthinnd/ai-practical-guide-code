@@ -69,6 +69,9 @@ class TestMilestone0(unittest.TestCase):
         self.assertAlmostEqual(shorter(512, 1024), 30.9, delta=H1)
         self.assertAlmostEqual(shorter(1024, 2048), 16.9, delta=H1)
         printed(self, r"$\num{30.9}\%$", r"$\num{16.9}\%$")
+        attention_drop = 100 * (1 - (r[1024]["tokens_per_sentence"] / r[512]["tokens_per_sentence"]) ** 2)
+        self.assertAlmostEqual(attention_drop, 52, delta=0.5)                # attention cost is quadratic in length
+        printed(self, r"$52\%$")
         # deduplication and contamination (milestone 2)
         self.assertEqual((r["n_dropped"], r["chars_dropped"]), (0, 0))
         self.assertAlmostEqual(r["max_minhash"], 0.234, delta=H3)

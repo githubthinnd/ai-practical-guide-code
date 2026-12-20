@@ -1,4 +1,5 @@
 """Reproduce every number of the P01 reference solution (Appendix F) and check that it is printed in both languages."""
+import math
 import unittest
 from aiguide.refplatform import reference_numbers
 from pathlib import Path
@@ -194,6 +195,9 @@ class TestMilestones01(Printed):
         self.near(e["s_break_even"], 0.082)
         self.assertEqual((e["per_arm"], e["campaigns"]), (332, 5))
         self.printed("$332$", "$5$ ")
+        # Control customers come from the same model list: splitting a 75-customer list in half doubles the campaigns.
+        self.assertEqual(math.ceil(2 * e["per_arm"] / P_raw.CAPACITY), 9)
+        self.printed("$9$ ")
 
 
 if __name__ == "__main__":
