@@ -53,6 +53,7 @@ class TestSplits(unittest.TestCase):
         self.assertEqual(t, 1.5)
         self.assertAlmostEqual(g, 0.609987, places=6)
         self.assertAlmostEqual(tr.entropy([1, 4]), 0.721928, places=6)
+        self.assertAlmostEqual(tr.information_gain([6, 4], [[5, 0], [1, 4]], tr.gini), 0.32, places=6)
         self.assertAlmostEqual(0.970951 - 0.5 * 0.721928, 0.609987, places=6)
 
 

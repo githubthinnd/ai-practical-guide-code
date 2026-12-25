@@ -211,6 +211,19 @@ class TestProbabilisticAndAnomaly(unittest.TestCase):
         self.assertAlmostEqual(10 / 15, 0.667, delta=HALF)
         self.assertAlmostEqual(10 / 12, 0.833, delta=HALF)
 
+    def test_missed_spikes_started_below_baseline(self):
+        """The five spikes missed by the negative binomial rule are exactly those whose raw sales were below baseline."""
+        from aiguide.datasets import p02_demand
+        raw = p02_demand()["sales"][0].astype(float)
+        last = np.arange(len(raw) - 365, len(raw))
+        spikes = np.random.default_rng(0).choice(last[28:-20], 8, replace=False)
+        y = raw.copy()
+        y[spikes] = np.round(3 * raw[spikes] + 10)
+        y[len(raw) - 120:len(raw) - 113] = 0
+        base = np.array([np.median(y[[t - 7, t - 14, t - 21, t - 28]]) for t in spikes])
+        found = 6 - 3                                     # true flags minus stock-out days, asserted above
+        self.assertEqual(int((raw[spikes] < base).sum()), 8 - found)
+
 
 P02_FINGERPRINT = "1df78780989d94c9"
 

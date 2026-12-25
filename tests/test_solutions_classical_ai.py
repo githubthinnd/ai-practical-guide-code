@@ -69,7 +69,11 @@ class TestClassicalAISolutions(unittest.TestCase):
         self.assertEqual(o["a"], {"?x": "Bình", "?y": "An"})
         self.assertIsNone(o["b"])
         self.assertEqual(o["c"], {"?x": ("g", "?z"), "?y": ("g", "?z")})
-        self.printed(r"\{x/g(z),\ y/g(z)\}", r"\{x/\textit{Bình},\ y/\textit{An}\}")
+        self.printed(r"\{x/g(z),\ y/g(z)\}")
+        # tên riêng được viết không dấu ở bản Anh
+        for p, t in TEXTS.items():
+            name = "Binh" if p.endswith("en.tex") else "Bình"
+            self.assertIn(rf"\{{x/\textit{{{name}}},\ y/\textit{{An}}\}}", t, p)
 
     def test_knowledge_c3_forward_chaining(self):
         o = S.forward_chain_trace()
