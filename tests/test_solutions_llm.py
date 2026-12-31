@@ -564,6 +564,7 @@ class TestA_NLP(Base):
         self.assertEqual({k for k, (nfc, _) in r.items() if not nfc}, {"tone", "nbsp", "case", "zwsp"})
         self.assertTrue(all(fixed for _, fixed in r.values()))
         self.assertEqual(S.normalize_tone_placement("hoà khoẻ thuý hoàn thuyền"), "hòa khỏe thúy hoàn thuyền")
+        self.assertEqual(S.normalize_tone_placement("quý quỹ Quý"), "quý quỹ Quý")
         self.present("\\texttt{search\\_normalize}")
 
     def test_a2_smoothing(self):

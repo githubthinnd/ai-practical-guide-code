@@ -749,7 +749,7 @@ def _classes(rows, tw, sw):
 
 def privacy_a1(tenure_widths=(12, 24, 36, 48, 60, 72), spend_widths=(100, 200, 300, 500, 700, 1300),
                seed: int = 0) -> dict:
-    """Generalisations of P01 (region and plan kept; tenure in bands of tw months, spend in bands of sw thousand dong;
+    """Generalisations of P01 (region and plan kept; tenure in bands of tw months, spend in bands of sw dollars;
     1300 = one band for all). For each, smallest class and whether every class has k >= 5 and both churn labels
     (distinct 2-diversity). Test AUC of the chapter's logistic model when tenure and spend are replaced by their band
     midpoints, for the full table and for the Pareto-minimal valid generalisations."""

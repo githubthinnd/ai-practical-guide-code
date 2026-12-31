@@ -64,6 +64,7 @@ class TestTools(unittest.TestCase):
         self.assertAlmostEqual(100 * r["loose"]["wrong_payment"], 11.04, delta=0.0051)
         self.assertAlmostEqual(100 * r["strict"]["wrong_payment"], 0.06, delta=0.0051)
         self.assertAlmostEqual(r["loose"]["calls"], 1.000)
+        self.assertEqual((r["loose"]["tickets"], r["strict"]["tickets"]), (1612, 1612))
         self.assertAlmostEqual(r["strict"]["calls"], 1.117, delta=HALF)
 
     def test_refund_contract_and_idempotency(self):

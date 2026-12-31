@@ -666,20 +666,20 @@ def rm_convexity_check(seed: int = 0, n: int = 40, d: int = 4, l2: float = 1e-3)
 
 # ================================================================ [A] exercises
 # ---------------------------------------------- nlp-foundations:a1
-TONE_OLD_TO_NEW = {"oà": "òa", "oá": "óa", "oả": "ỏa", "oã": "õa", "oạ": "ọa",
+TONE_TO_FIRST_VOWEL = {"oà": "òa", "oá": "óa", "oả": "ỏa", "oã": "õa", "oạ": "ọa",
                    "oè": "òe", "oé": "óe", "oẻ": "ỏe", "oẽ": "õe", "oẹ": "ọe",
                    "uỳ": "ùy", "uý": "úy", "uỷ": "ủy", "uỹ": "ũy", "uỵ": "ụy"}
 
 
 def normalize_tone_placement(s: str) -> str:
-    """NFC, then the old tone placement on oa, oe, uy (hoà, khoẻ, thuý) moved to the first vowel (hòa, khỏe, thúy),
-    the style of the chapter's pitfall. Only open syllables are rewritten: in 'hoàn' or 'thuyền' both styles put the
+    """NFC, then a tone mark on the second vowel of oa, oe, uy (hoà, khoẻ, thuý) moved to the first (hòa, khỏe, thúy).
+    After q the u belongs to the consonant (quý, quỹ), so it never takes the mark. Only open syllables are rewritten: in 'hoàn' or 'thuyền' both styles put the
     mark on the second vowel, so a following letter keeps the syllable unchanged."""
     import re
     s = nlp.nfc(s)
-    for old, new in TONE_OLD_TO_NEW.items():
+    for old, new in TONE_TO_FIRST_VOWEL.items():
         for o, n in ((old, new), (old.capitalize(), new.capitalize())):
-            s = re.sub(o + r"(?![^\W\d_])", n, s)
+            s = re.sub(r"(?<![qQ])" + o + r"(?![^\W\d_])", n, s)
     return s
 
 

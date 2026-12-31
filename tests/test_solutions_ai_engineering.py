@@ -552,14 +552,19 @@ class TestAIEngineeringApplied(Printed):
         self.assertLess(r["ref"]["se_shift"], r["region"]["se_shift"])
         r = M.mlops_a2()
         a, b = r[1.0], r[2.0]
-        self.nums([(a["gated"]["short"], "9603"), (a["triggered"]["short"], "16159"), (a["triggered"]["fits"], "3.6")])
+        self.nums([(a["gated"]["short"], "8606"), (a["triggered"]["short"], "16055"), (a["triggered"]["fits"], "3.5")])
         self.assertEqual(a["gated"]["fits"], 24)
-        self.assertEqual(round(a["triggered"]["short"]) - round(a["gated"]["short"]), 6556)
-        self.num(6556 / 20.4, "321")
-        self.num(a["c_star"], "321")
-        self.nums([(b["oracle"], "2507080"), (b["gated"]["short"], "12063"), (b["triggered"]["short"], "21846"),
-                   (b["triggered"]["fits"], "6.3"), (b["gated"]["fits"], "23.95"), (b["c_star"], "554")])
-        self.assertEqual((a["gated"]["empty"], b["gated"]["empty"]), (0.0, 0.05))
+        self.assertEqual(round(a["triggered"]["short"]) - round(a["gated"]["short"]), 7449)
+        self.num(7449 / 20.5, "363")
+        self.num(a["c_star"], "363")
+        self.nums([(b["oracle"], "2507080"), (b["gated"]["short"], "24687"), (b["triggered"]["short"], "35644"),
+                   (b["triggered"]["fits"], "6.45"), (b["gated"]["fits"], "23.5"), (b["c_star"], "643")])
+        self.assertEqual((a["gated"]["empty"], b["gated"]["empty"]), (0.0, 0.5))
+        self.assertEqual(35644 - 24687, 10957)
+        from aiguide.mlops import gate_passes
+        rates = {t: float(S._drift_month(t, seed=0, broken=(14,), speed=2.0)[1].mean()) for t in range(-6, 24)}
+        self.assertEqual({t for t in gate_passes(rates) if t >= 7}, {14})      # only the faulty month passes once stuck
+        self.nums([(b["stuck_short"], "279404"), (b["rest_short"], "11281"), (b["rest_c_star"], "641")])
         r = M.mlops_a3()
         self.nums([(r["gap"], "0.07"), (r["tol"], "0.02"), (r["ratio"], "3.5"), (r["logit_shift"], "0.42")])
 

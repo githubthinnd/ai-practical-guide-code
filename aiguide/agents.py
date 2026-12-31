@@ -150,7 +150,7 @@ def loose_refund(db, order_id, amount):
 
 
 def tool_design_experiment(n_tickets: int = 2000, p_right: float = 0.9, seed: int = 0) -> dict:
-    """Refund tickets for delivered orders. The simulated agent passes the right amount w.p. p_right; otherwise a
+    """One refund ticket per delivered order (1612 by default). The agent passes the right amount w.p. p_right; otherwise a
     wrong amount (a plausible mistake: the full price after a partial refund, or a typo). With the loose tool the
     mistake is paid silently; with the strict tool it returns an error and the agent retries (up to 3 attempts).
     Returns the share of tickets ending with a wrong payment and the mean number of tool calls."""
@@ -172,7 +172,7 @@ def tool_design_experiment(n_tickets: int = 2000, p_right: float = 0.9, seed: in
                 if "ok" in r:
                     break
             wrong += db[oid]["refunded"] != due
-        out[kind] = {"wrong_payment": wrong / len(delivered), "calls": calls / len(delivered)}
+        out[kind] = {"wrong_payment": wrong / len(delivered), "calls": calls / len(delivered), "tickets": len(delivered)}
     return out
 
 

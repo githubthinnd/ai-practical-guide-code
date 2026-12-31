@@ -45,7 +45,7 @@ def did(treat_before, treat_after, ctrl_before, ctrl_after):
 
 
 # ---------------------------------------------- 1. opportunity portfolio
-PROJECTS = [  # (name, cost, success probability, value if successful): cost and value in hundred million dong
+PROJECTS = [  # (name, cost, success probability, value if successful): cost and value in hundred thousand dollars
     ("Chiến dịch giữ chân theo điểm rời bỏ", 3, 0.80, 12),
     ("Dự báo nhu cầu cho chuỗi cửa hàng", 4, 0.70, 14),
     ("Trợ lý hỏi đáp tài liệu nội bộ", 3, 0.75, 8),
@@ -103,7 +103,7 @@ def org_table(units: int = 4, lam: float = 1.6, mu: float = 1.0, per_unit: int =
 
 # ---------------------------------------------- 3 and 4. economics and adoption of a support assistant
 ASSISTANT = {"build": 1_800, "run_fixed": 60, "per_ticket": 0.004, "tickets": 40_000, "saving_per_ticket": 0.025,
-             "months": 36, "rate": 0.12}            # million dong; tickets a month; annual discount rate
+             "months": 36, "rate": 0.12}            # thousand dollars; tickets a month; annual discount rate
 
 
 def assistant_flows(p: float, q: float, params=ASSISTANT) -> list:

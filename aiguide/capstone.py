@@ -4,7 +4,7 @@ The system: a retention assistant for Công ty Mẫu. A churn model scores the P
 probability (within the call-centre capacity) receive an offer whose message an LLM drafts and a reviewer approves. Every
 phase reuses the functions of earlier chapters and has a known answer: the P01 generator's true churn probabilities give
 the expected profit of every policy exactly; risks, judge correction, sample sizes and costs are closed-form or Monte Carlo
-on stated assumptions. All money is in thousand dong; all business quantities are illustrative assumptions.
+on stated assumptions. All money is in dollars; all business quantities are illustrative assumptions.
 """
 import math
 
@@ -99,7 +99,7 @@ def campaign_experiment(capacity_share: float = 0.10, seed: int = 0) -> dict:
 
 
 # ---------------------------------------------- phase 1: risk register
-RISKS = [  # (risk, annual probability range, impact range in million dong, owner role): illustrative assumptions
+RISKS = [  # (risk, annual probability range, impact range in thousand dollars, owner role): illustrative assumptions
     ("Trôi dữ liệu làm mô hình chọn sai khách hàng để gọi", (0.2, 0.6), (200, 1_500), "Trưởng nhóm ML"),
     ("Thư ưu đãi do LLM soạn hứa điều kiện sai", (0.05, 0.3), (100, 3_000), "Chủ sản phẩm"),
     ("Lộ dữ liệu khách hàng qua prompt hoặc nhật ký", (0.005, 0.05), (2_000, 30_000), "Trưởng an ninh"),
@@ -168,21 +168,21 @@ def audit_plan() -> dict:
     return {"n_2pct": audit_n(0.02), "n_5pct": audit_n(0.05), "upper_2_in_300": audit_upper(2, 300)}
 
 
-TCO = {  # annual cost, million dong: illustrative assumptions
-    "retraining": 12 * 2.0,                    # monthly retraining, compute
-    "scoring_service": 12 * 3.0,               # nightly batch scoring and storage
-    "llm_messages": 12 * 6000 * 1500 / 1e6 * 0.075,  # messages/month x tokens per message, at 0.075 million dong per million tokens
-    "monitoring": 12 * 1.5,
-    "human_review": 12 * 6000 * 0.5 / 60 * 0.12,  # 30 s per message at 0.12 million dong per hour
-    "governance": 20 * 3.0,                    # person-days of documentation and audit per year x day rate
+TCO = {  # annual cost, thousand dollars: illustrative assumptions
+    "retraining": 12 * 0.5,                    # monthly retraining, compute
+    "scoring_service": 12 * 1.5,               # nightly batch scoring and storage
+    "llm_messages": 12 * 6000 * 1500 / 1e6 * 0.60 / 1000,  # messages/month x tokens per message, at 0.60 dollars per million tokens
+    "monitoring": 12 * 1.0,
+    "human_review": 12 * 6000 * 0.5 / 60 * 0.05,  # 30 s per message at 50 dollars per hour
+    "governance": 20 * 1.0,                    # person-days of documentation and audit per year x day rate
 }
 
 
 def tco_table(customers_per_month: int = 60_000) -> dict:
     """Annual cost of ownership against the annual incremental profit of the model over the rule, scaled from the test
-    set to `customers_per_month` customers scored each month (expected profits, thousand dong -> million dong)."""
+    set to `customers_per_month` customers scored each month (expected profits, dollars -> thousand dollars)."""
     camp = campaign_experiment()
-    per_customer = camp["uplift"] / 1500           # thousand dong per scored customer per campaign
+    per_customer = camp["uplift"] / 1500           # dollars per scored customer per campaign
     value = per_customer * customers_per_month * 12 / 1000
     cost = sum(TCO.values())
     return {"items": dict(TCO), "cost": cost, "value": value, "ratio": value / cost}

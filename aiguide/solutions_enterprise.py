@@ -442,7 +442,7 @@ def capstone_n1(seed: int = 0, reps: int = 20000) -> dict:
 
 def capstone_n2(n: int = 200_000, seed: int = 0) -> dict:
     """Covariate shift with a well-specified and a misspecified model. True churn logit -3 + x^2; training x ~ U(0, 2),
-    deployment x ~ U(-2, 0). Profit per customer 720 p - 100 (thousand dong) for the threshold policy of each model."""
+    deployment x ~ U(-2, 0). Profit per customer 720 p - 100 (dollars) for the threshold policy of each model."""
     from sklearn.linear_model import LogisticRegression
     rng = np.random.default_rng(seed)
     sig = lambda z: 1 / (1 + np.exp(-z))

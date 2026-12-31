@@ -72,7 +72,7 @@ def auc(y, s):
 # ---------------------------------------------- 1. data minimisation
 def minimisation_table(seed: int = 0) -> dict:
     """Test AUC of a logistic model with all features, without the region flag, and with tenure coarsened to 12-month
-    bands and spend rounded to the nearest 100 thousand dong."""
+    bands and spend rounded to the nearest 100 dollars."""
     from aiguide import framing as F
     rows = _p01_rows()
     X, y, _ = F.p01_arrays()

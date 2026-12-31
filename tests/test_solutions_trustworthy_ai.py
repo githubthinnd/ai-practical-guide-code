@@ -558,8 +558,8 @@ class TestApplicationTrustworthy(Printed):
         r = S.governance_a1()
         self.assertEqual(r, {"finance": "01/09/2027", "other": "01/03/2027"})
         for lang, text in TEX.items():
-            self.assertIn("01/09/2027", text)
-            self.assertIn("01/03/2027", text)
+            for vi, en in (("01/09/2027", "1 September 2027"), ("01/03/2027", "1 March 2027")):
+                self.assertIn(vi if lang == "vi" else en, text)
 
     def test_governance_a2_register(self):
         r = S.governance_a2()

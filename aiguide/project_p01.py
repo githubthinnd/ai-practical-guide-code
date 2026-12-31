@@ -3,7 +3,7 @@
 Every milestone reuses the functions of the chapter that set it: the generator (aiguide.datasets), the fingerprint
 (aiguide.scientific), the leak-free pipeline (aiguide.features), the tree models (aiguide.trees), the economics and the
 generator's true probabilities (aiguide.framing), the capacity policy and bootstrap (aiguide.capstone). Seeds are
-arguments; the generator's seed is 2026. Money is in thousand dong; the economics (value 2400, offer 100, save rate 0.3)
+arguments; the generator's seed is 2026. Money is in dollars; the economics (value 2400, offer 100, save rate 0.3)
 are the illustrative assumptions of the problem-framing chapter. Requires numpy, pandas and scikit-learn.
 """
 import math

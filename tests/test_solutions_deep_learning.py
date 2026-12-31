@@ -492,7 +492,8 @@ class TestAPyTorch(Printed):
         self.check(r["dropout"]["eval"][0], "0.9875")
         self.assertEqual(r["dropout"]["eval"][0], r["dropout"]["eval"][1])
         self.assertEqual(r["load_error"], "UnpicklingError")
-        self.assertTrue(r["metric_requires_grad"])
+        self.assertTrue(r["logits_require_grad"])
+        self.assertFalse(r["metric_requires_grad"])
         self.in_both("\\num{0.49}")
         self.in_both("\\num{2.6}")
 

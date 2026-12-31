@@ -29,7 +29,7 @@ MITIGATION = {  # risk name (capstone.RISKS) -> (NIST AI RMF function, mitigatio
 
 
 def register() -> list:
-    """The capstone risk register (expected annual loss with a 90% interval, million dong) with function and mitigation."""
+    """The capstone risk register (expected annual loss with a 90% interval, thousand dollars) with function and mitigation."""
     return [{"risk": name, "mean": mean, "interval": iv, "owner": owner, "function": MITIGATION[name][0],
              "mitigation": MITIGATION[name][1]} for name, mean, iv, owner in C.risk_table()]
 
@@ -77,8 +77,8 @@ def audit_detection(n: int | None = None, rates=(0.005, 0.01, 0.02, 0.05)) -> di
 
 
 def label_sample(p0: float, p1: float, z_a: float = 1.645, z_b: float = 1.282) -> int:
-    """Labelled customers needed for a one-sided one-sample test (5%, power 90%) that the true churn rate of contacted
-    customers exceeds the mean score p0 when it is p1."""
+    """Labelled customers needed for a one-sided one-sample test (5%, power 90%) that the true churn rate of
+    control-group customers exceeds the mean score p0 when it is p1."""
     num = z_a * math.sqrt(p0 * (1 - p0)) + z_b * math.sqrt(p1 * (1 - p1))
     return math.ceil((num / (p1 - p0)) ** 2)
 

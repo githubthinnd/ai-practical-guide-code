@@ -104,11 +104,15 @@ class TestOperationsAndGovernance(unittest.TestCase):
 
     def test_tco(self):
         t = C.tco_table()
-        self.assertEqual(t["items"], {"retraining": 24.0, "scoring_service": 36.0, "llm_messages": 8.1, "monitoring": 18.0,
-                                      "human_review": 72.0, "governance": 60.0})
-        self.assertAlmostEqual(t["cost"], 218.1, delta=1e-9)
+        want = {"retraining": 6.0, "scoring_service": 18.0, "llm_messages": 0.0648, "monitoring": 12.0,
+                "human_review": 30.0, "governance": 20.0}
+        self.assertEqual(set(t["items"]), set(want))
+        for k, v in want.items():
+            self.assertAlmostEqual(t["items"][k], v, places=9, msg=k)
+        self.assertAlmostEqual(t["cost"], 86.0648, delta=1e-9)            # printed 86.06, the sum of the printed rows
+        self.assertAlmostEqual(6.0 + 18.0 + 0.06 + 12.0 + 30.0 + 20.0, 86.06, places=9)
         self.assertAlmostEqual(t["value"], 6210, delta=0.51)
-        self.assertAlmostEqual(t["ratio"], 28.5, delta=0.051)
+        self.assertAlmostEqual(t["ratio"], 72.2, delta=0.051)
         self.assertAlmostEqual(12 * 6000 * 1500 / 1e6, 108.0, places=9)            # million tokens a year
 
     def test_model_card(self):

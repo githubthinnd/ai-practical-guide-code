@@ -119,9 +119,9 @@ class TestMilestones07(Printed):
         self.assertIsNotNone(d["gate_message"])
         ct = M.ct_summary()
         self.whole(ct["oracle_total"], 1722593)
-        self.whole(ct["gated"]["short"], 9603)
+        self.whole(ct["gated"]["short"], 8606)
         self.whole(ct["static"]["short"], 51457)
-        self.near(ct["gated"]["short"] / ct["oracle_total"] * 100, 0.56, 2)
+        self.near(ct["gated"]["short"] / ct["oracle_total"] * 100, 0.50, 2)
 
     def test_m3(self):
         r = P.m3_service()

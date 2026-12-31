@@ -110,11 +110,10 @@ class TestFederated(unittest.TestCase):
 
 class TestLegalArithmetic(unittest.TestCase):
     def test_fines(self):
-        self.assertAlmostEqual(0.05 * 200, 10.0, places=12)          # VND billion, cross-border transfer
-        self.assertAlmostEqual(10 * 0.5, 5.0, places=12)             # VND billion, selling data
-        self.assertEqual(max(20, 0.04 * 300), 20)                    # EUR million
-        self.assertAlmostEqual(0.04 * 300, 12.0, places=12)
-        self.assertAlmostEqual(max(20, 0.04 * 1000), 40.0, places=12)
+        self.assertEqual(max(10, 0.04 * 100), 10)                    # illustrative rule: 10 million or 4% of revenue
+        self.assertAlmostEqual(0.04 * 100, 4.0, places=12)
+        self.assertAlmostEqual(max(10, 0.04 * 1000), 40.0, places=12)
+        self.assertAlmostEqual(10 / 0.04, 250.0, places=9)
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ def staged_value(stages, payoff):
 
 
 # ---------------------------------------------- P01 with the generator's truth
-VALUE, COST, SAVE = 2400.0, 100.0, 0.3        # thousand dong: customer value over a year, cost of an offer, save rate
+VALUE, COST, SAVE = 2400.0, 100.0, 0.3        # dollars: customer value over a year, cost of an offer, save rate
 
 
 def p01_arrays():
@@ -67,7 +67,7 @@ def fit_lr(X, y):
 
 # ---------------------------------------------- 1--3. policies, metrics and baselines
 def policy_experiment(cost: float = COST, seed: int = 0) -> dict:
-    """Expected profit (thousand dong, true probabilities) on 1500 test customers of: doing nothing, contacting
+    """Expected profit (dollars, true probabilities) on 1500 test customers of: doing nothing, contacting
     everyone, a rule (3 or more support calls), a logistic-regression model contacting customers whose predicted
     probability exceeds the break-even, and the oracle (true probability above break-even). Also the share contacted
     and the precision (mean true churn probability) among those contacted."""

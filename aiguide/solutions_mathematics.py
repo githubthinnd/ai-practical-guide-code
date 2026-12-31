@@ -287,9 +287,9 @@ def einsum_attention(B: int = 2, H: int = 3, T: int = 4, d: int = 5, seed: int =
     return {"shape": e.shape, "diff_matmul": float(np.abs(e - m).max()), "diff_chapter": float(np.abs(e - mine).max())}
 
 
-# ---------------------------------------------- calculus-optimization:a1  a feature measured in dong
+# ---------------------------------------------- calculus-optimization:a1  a feature measured in dollars
 def badly_scaled_gd(n: int = 1000, steps: int = 10000, seed: int = 0) -> dict:
-    """Least squares with an intercept, a price in dong (5e7 to 1.5e8) and two features of order 1. Eigenvalues of the
+    """Least squares with an intercept, a revenue in dollars (5e7 to 1.5e8) and two features of order 1. Eigenvalues of the
     Hessian X^T X / n before and after standardization, gradient descent at eta above 2 / lambda_max (diverges), at
     eta = 1 / lambda_max for `steps` steps (stalls), and on standardized features at eta* = 2 / (lambda_min + lambda_max)."""
     import numpy as np

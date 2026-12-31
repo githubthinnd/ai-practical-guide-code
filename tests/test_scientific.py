@@ -82,7 +82,7 @@ class TestFloatingPoint(unittest.TestCase):
         self.assertAlmostEqual(math.log(math.exp(-2) + math.exp(-1) + 1), 0.407606, places=6)
         self.assertAlmostEqual(math.exp(-2), 0.135335, places=6)
         self.assertAlmostEqual(math.exp(-1), 0.367879, places=6)
-        self.assertAlmostEqual(1 + 0.135335 + 0.367879, 1.503214, places=6)
+        self.assertAlmostEqual(1 + math.exp(-2) + math.exp(-1), 1.503215, places=6)
 
 
 class TestNumpy(unittest.TestCase):

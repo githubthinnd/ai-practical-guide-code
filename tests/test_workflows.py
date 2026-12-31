@@ -162,7 +162,7 @@ class TestRouting(unittest.TestCase):
         self.assertAlmostEqual(r["assisted"], 0.0616, delta=H4)
         self.assertAlmostEqual(r["sim_assisted"], 0.0611, delta=H4)
         # bias at which assisted review equals blind review at this threshold
-        self.assertAlmostEqual(0.0126 / 0.1376, 0.092, delta=H3)
+        self.assertAlmostEqual(0.6288 * 0.02 / 0.1376, 0.091, delta=H3)
 
 
 @unittest.skipUnless(HAVE, "needs numpy and scipy")

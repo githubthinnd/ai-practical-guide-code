@@ -20,7 +20,7 @@ def p01_churn(n: int = 5000, seed: int = 2026) -> list[dict]:
         region = rng.choices(REGIONS, weights=[0.35, 0.25, 0.30, 0.10])[0]
         plan = rng.choices(PLANS, weights=[0.5, 0.35, 0.15])[0]
         tenure = min(72, int(rng.expovariate(1 / 18)) + 1)                    # months
-        spend = round(rng.lognormvariate(5.0 + 0.4 * PLANS.index(plan), 0.35), 2)   # thousand dong
+        spend = round(rng.lognormvariate(5.0 + 0.4 * PLANS.index(plan), 0.35), 2)   # dollars
         calls = min(10, int(rng.expovariate(1 / 1.2)))                          # last 90 days
         login = None if rng.random() < 0.05 else min(90, int(rng.expovariate(1 / 7)))
         z = (-1.2 - 0.04 * tenure + 0.35 * calls - 0.5 * PLANS.index(plan)

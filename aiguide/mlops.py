@@ -256,19 +256,21 @@ def ct_experiment(months: int = 24, seed: int = 0, broken: tuple = (14,), window
     """Run five retraining policies over `months` months of drifting customers. At the start of month t the labels of
     months up to t - `delay` are known. static: trained once at month 0. manual: retrained every `manual_every` months
     on data one month older (`manual_lag`). monthly: retrained every month on the last `window` labelled months.
-    gated: as monthly, but a data-validation gate drops a month whose churn rate moved by more than `gate` from the
-    previous month's. triggered: retrained (with the gate) only when the deployed model's mean score on the newest
-    labelled month misses the observed rate by more than `trigger`. Every model is a logistic regression on the six
-    features. Returns, per policy, the expected profit of each month (true probabilities, offer cost 100) and the
+    gated: as monthly, but a data-validation gate drops a month whose churn rate differs by more than `gate` from the
+    mean of the last three months that passed (see `gate_passes`). triggered: retrained (with the gate) only when
+    the deployed model's mean score on the newest labelled month misses the observed rate by more than `trigger`. Every
+    model is a logistic regression on the six features. Returns, per policy, the expected profit of each month (true probabilities, offer cost 100) and the
     number of retrainings, and the oracle's profit."""
     F = _p01()[0]
     be = F.break_even(F.VALUE, F.COST, F.SAVE)
     data = {t: drift_month(t, seed=seed, broken=broken) for t in range(-window - delay - manual_lag, months)}
 
+    passed = gate_passes({t: float(d[1].mean()) for t, d in data.items()}, gate)
+
     def fit(last, use_gate):
         ts = [t for t in range(last - window + 1, last + 1)]
         if use_gate:
-            ts = [t for t in ts if abs(data[t][1].mean() - data[t - 1][1].mean()) <= gate]
+            ts = [t for t in ts if t in passed]
         Xs = np.vstack([data[t][0] for t in ts])
         ys = np.concatenate([data[t][1] for t in ts])
         return F.fit_lr(Xs, ys)
@@ -376,7 +378,7 @@ def selection_points() -> dict:
 
 
 def ct_points(policies=("static", "manual", "gated")) -> dict:
-    """Monthly shortfall against the oracle (thousand dong, mean over seeds), rounded, for the figure."""
+    """Monthly shortfall against the oracle (dollars, mean over seeds), rounded, for the figure."""
     r = ct_summary()
     return {pol: [(t, round(o - v)) for t, (o, v) in enumerate(zip(r["oracle"], r[pol]["monthly"]))]
             for pol in policies}
@@ -386,3 +388,16 @@ def slice_sample_size(rate: float, gap: float, se: float = 3.0) -> float:
     """Customers a slice needs so that a calibration gap of `gap` is `se` standard errors of the slice's churn rate:
     se * sqrt(rate * (1 - rate) / n) <= gap  <=>  n >= se**2 * rate * (1 - rate) / gap**2."""
     return se ** 2 * rate * (1 - rate) / gap ** 2
+
+
+def gate_passes(rates: dict, gate: float = 0.05, k: int = 3) -> set:
+    """Months that pass the data gate. `rates` maps a month to its recorded churn rate. A month passes when its rate is
+    within `gate` of the mean rate of the last `k` months that passed; the first month is taken as passed. A rejected
+    month never enters the reference, so a healthy month that follows a broken one is kept."""
+    months = sorted(rates)
+    passed = [months[0]]
+    for t in months[1:]:
+        ref = sum(rates[u] for u in passed[-k:]) / len(passed[-k:])
+        if abs(rates[t] - ref) <= gate:
+            passed.append(t)
+    return set(passed)

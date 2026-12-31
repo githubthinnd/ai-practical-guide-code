@@ -523,7 +523,7 @@ def model_optimization_n3(p=(0.6, 0.3, 0.1), z=(0.5, 0.0, -0.5), draws=200_000, 
 def problem_framing_a1(seed=0) -> dict:
     """The report's policy on P01: the chapter's logistic model (test AUC), contacting customers above 0.5 against
     contacting those above the break-even p*: share contacted, precision (mean true probability), expected profit
-    (thousand dong, true probabilities) and the expected fall of the churn rate over all test customers (save rate
+    (dollars, true probabilities) and the expected fall of the churn rate over all test customers (save rate
     times the summed true probabilities of those contacted, divided by the number of customers)."""
     import numpy as np
     from sklearn.metrics import roc_auc_score
@@ -884,13 +884,16 @@ def _ct_run(speed, seed, months=24, broken=(14,), window=3, delay=2, gate=0.05, 
     """`mlops.ct_experiment` restricted to the two automatic policies (gated monthly, triggered), on `_drift_month`."""
     import numpy as np
     from aiguide import framing as F
+    from aiguide.mlops import gate_passes
     be = F.break_even(F.VALUE, F.COST, F.SAVE)
     data = {t: _drift_month(t, seed=seed, broken=broken, speed=speed) for t in range(-window - delay - 1, months)}
 
+    passed = gate_passes({t: float(d[1].mean()) for t, d in data.items()}, gate)
+
     def kept(last):
-        return [t for t in range(last - window + 1, last + 1) if abs(data[t][1].mean() - data[t - 1][1].mean()) <= gate]
+        return [t for t in range(last - window + 1, last + 1) if t in passed]
     out = {"oracle": sum(F.expected_profit(data[t][2], data[t][2] > be, F.VALUE, F.COST, F.SAVE) for t in range(months)),
-           "gated_out": sum(abs(data[t][1].mean() - data[t - 1][1].mean()) > gate for t in range(-delay, months - delay))}
+           "gated_out": sum(t not in passed for t in range(-delay, months - delay))}
     for pol in ("gated", "triggered"):
         model, fits, total, empty = None, 0, 0.0, 0
         for t in range(months):
@@ -914,7 +917,7 @@ def _ct_run(speed, seed, months=24, broken=(14,), window=3, delay=2, gate=0.05, 
 
 def mlops_a2(speeds=(1.0, 2.0), seeds=20) -> dict:
     """Shortfall against the oracle and mean number of retrainings of the gated-monthly and triggered policies,
-    averaged over `seeds` seeds, at each drift speed; the retraining cost C (thousand dong) above which the triggered
+    averaged over `seeds` seeds, at each drift speed; the retraining cost C (dollars) above which the triggered
     policy is cheaper overall: C* = (shortfall_triggered - shortfall_gated) / (fits_gated - fits_triggered)."""
     import numpy as np
     out = {}
@@ -928,6 +931,15 @@ def mlops_a2(speeds=(1.0, 2.0), seeds=20) -> dict:
                         "empty": float(np.mean([r[pol]["empty"] for r in runs]))}
         row["gated_out"] = float(np.mean([r["gated_out"] for r in runs]))
         row["c_star"] = (row["triggered"]["short"] - row["gated"]["short"]) / (row["gated"]["fits"] - row["triggered"]["fits"])
+        stuck = [r["gated"]["empty"] > 0 for r in runs]          # runs in which the gate dropped a whole window
+        if any(stuck):
+            rest = [r for r, st in zip(runs, stuck) if not st]
+            short = {p: float(np.mean([r["oracle"] - r[p]["total"] for r in rest])) for p in ("gated", "triggered")}
+            fits = {p: float(np.mean([r[p]["fits"] for r in rest])) for p in ("gated", "triggered")}
+            row["stuck_runs"] = sum(stuck)
+            row["stuck_short"] = float(np.mean([r["oracle"] - r["gated"]["total"] for r, st in zip(runs, stuck) if st]))
+            row["rest_short"] = short["gated"]
+            row["rest_c_star"] = (short["triggered"] - short["gated"]) / (fits["gated"] - fits["triggered"])
         out[sp] = row
     return out
 

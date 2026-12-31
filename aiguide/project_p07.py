@@ -5,7 +5,7 @@ by the in-process simulators of the MLOps chapters: aiguide.dataeng (contracts, 
 aiguide.system_design (freshness, feedback holdout, queues, the stale-threshold experiment), aiguide.mlops (run ids,
 gates, planted bugs, continuous training), aiguide.serving (canary, autoscaling, quotas) and aiguide.monitoring (drift,
 slice monitor, burn rate). Everything that is measured here is measured on those simulators; the appendix says what
-changes on real infrastructure. Money is in thousand dong. Requires numpy and scikit-learn.
+changes on real infrastructure. Money is in dollars. Requires numpy and scikit-learn.
 """
 import hashlib
 import json

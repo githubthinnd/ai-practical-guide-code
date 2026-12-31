@@ -86,14 +86,16 @@ class TestDossier(unittest.TestCase):
 
     def test_tco_and_selfhost(self):
         t = self.d["tco"]
-        self.check(t["cost"], "218.1")
+        self.check(t["cost"], "86.06")
         self.check(t["value"], "6210")
-        self.check(t["ratio"], "28.5")
+        self.check(t["ratio"], "72.2")
         self.assertEqual(t["tokens"], 108_000_000)
         self.check(t["avg_tok_s"], "3.42")
         self.check(t["breakeven_tok_s"], "926")
         self.check(t["gpu_year_usd"], "17520")
         self.check(t["api_year_usd"], "64.8")
+        self.check(t["api_year_usd"] / 1000, "0.06")
+        self.assertAlmostEqual(t["gpu_year_usd"] / t["api_year_usd"], 270, delta=0.5)
 
     def test_rubric_evidence(self):
         self.assertEqual(sum(self.d["rubric"].values()), 100)

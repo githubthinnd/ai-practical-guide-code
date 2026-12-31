@@ -43,9 +43,9 @@ def model_card_metrics(y, score, groups, threshold):
 
 # ---------------------------------------------- 1. risk matrices against expected loss
 P_EDGES = (0.01, 0.05, 0.2, 0.5)            # annual probability
-I_EDGES = (10, 100, 1_000, 10_000)          # impact, million dong
+I_EDGES = (10, 100, 1_000, 10_000)          # impact, thousand dollars
 
-REGISTER = [  # (risk, annual probability, impact in million dong): illustrative assumptions
+REGISTER = [  # (risk, annual probability, impact in thousand dollars): illustrative assumptions
     ("Trôi khái niệm không được phát hiện", 0.30, 1_500),
     ("Lỗi pipeline điền giá trị thiếu", 0.40, 300),
     ("Prompt injection làm lộ dữ liệu khách hàng", 0.04, 20_000),

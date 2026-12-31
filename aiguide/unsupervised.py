@@ -135,8 +135,8 @@ def linkage_experiment() -> dict:
     """ARI of agglomerative clustering (2 clusters) with each linkage, on well-separated blobs and on bridged blobs."""
     from scipy.cluster.hierarchy import fcluster, linkage
     out = {}
-    Xs, ys, _ = blobs(n_per=150, k=2, box=20, seed=3)
     Xb, yb = bridged_blobs()
+    Xs, ys = Xb[:600], yb[:600]          # the same two clusters without the bridge
     for method in ("single", "complete", "average", "ward"):
         res = {}
         for name, (X, y) in (("separated", (Xs, ys)), ("bridged", (Xb, yb))):
@@ -225,7 +225,7 @@ def spiked_experiment(n: int = 1000, d: int = 50, signal=(10.0, 5.0, 2.0), noise
 
 
 def scaling_experiment(n: int = 2000, seed: int = 0) -> dict:
-    """Customers described by age (years) and monthly income (thousand dong), independent by construction: PCA
+    """Customers described by age (years) and annual income (dollars), independent by construction: PCA
     without standardisation puts almost all variance on income."""
     rng = np.random.default_rng(seed)
     age = rng.normal(38, 10, n)

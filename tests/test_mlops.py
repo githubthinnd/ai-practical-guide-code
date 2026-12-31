@@ -138,17 +138,25 @@ class TestContinuousTraining(unittest.TestCase):
         self.assertAlmostEqual(r["rate_last"], 0.267, delta=HALF)
         self.assertAlmostEqual(r["oracle_total"], 1722593, delta=0.51)
         want = {"static": (51457, 1.0, 2.99), "manual": (26037, 4.0, 1.51), "monthly": (12364, 24.0, 0.72),
-                "gated": (9603, 24.0, 0.56), "triggered": (16159, 3.6, 0.94)}
+                "gated": (8606, 24.0, 0.50), "triggered": (16055, 3.5, 0.93)}
         for k, (short, fits, pct) in want.items():
             self.assertAlmostEqual(r[k]["short"], short, delta=0.51, msg=k)
             self.assertAlmostEqual(r[k]["fits"], fits, delta=0.051, msg=k)
             self.assertAlmostEqual(100 * r[k]["short"] / r["oracle_total"], pct, delta=0.0051, msg=k)
         effect = [round(g - m) for g, m in zip(r["gated"]["monthly"], r["monthly"]["monthly"])]
         self.assertEqual(effect[14:16], [0, 0])
-        self.assertEqual(effect[16:19], [1249, 925, 857])
-        self.assertEqual(round(r["monthly"]["short"]) - round(r["gated"]["short"]), 2761)
-        self.assertGreater(r["static"]["short"] / r["gated"]["short"], 5)            # "more than five times"
-        self.assertLess(r["static"]["short"] / r["gated"]["short"], 5.5)
+        self.assertEqual(effect[16:19], [1249, 1331, 1236])
+        self.assertEqual(round(r["monthly"]["short"]) - round(r["gated"]["short"]), 3758)
+        self.assertGreater(r["static"]["short"] / r["gated"]["short"], 5.9)          # "almost six times"
+        self.assertLess(r["static"]["short"] / r["gated"]["short"], 6)
+        self.assertEqual([round(o - g) for o, g in zip(r["oracle"], r["gated"]["monthly"])][16:19], [507, 488, 302])
+        # the gate drops the broken month and keeps the healthy one after it, in every run
+        for s in range(20):
+            rates = {t: float(M.drift_month(t, seed=s, broken=(14,))[1].mean()) for t in range(-6, 24)}
+            passed = M_raw.gate_passes(rates)
+            self.assertNotIn(14, passed)
+            self.assertIn(15, passed)
+            self.assertGreater(abs(rates[15] - rates[14]), 0.05)      # a previous-month gate would drop month 15
         pts = M.ct_points()
         for pol in ("static", "manual", "gated"):
             for got in figure_points(f"ct:{pol}").values():

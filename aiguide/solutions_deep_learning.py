@@ -646,9 +646,10 @@ def pytorch_bugs(lr: float = 0.5, steps: int = 2000) -> dict:
         out["load_error"] = None
     except Exception as e:                                    # torch >= 2.6 defaults to weights_only=True
         out["load_error"] = type(e).__name__
-    with torch.enable_grad():                                 # bug 5: a metric computed with autograd on
+    with torch.enable_grad():                                 # bug 5: evaluation without no_grad keeps the graph
         o = model(Xt)
-        out["metric_requires_grad"] = bool(((o > 0).double() * o).sum().requires_grad)
+        out["logits_require_grad"] = bool(o.requires_grad)
+        out["metric_requires_grad"] = bool((o > 0).double().mean().requires_grad)
     return out
 
 
