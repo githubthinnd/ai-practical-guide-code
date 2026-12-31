@@ -58,7 +58,7 @@ class TestEconomics(unittest.TestCase):
 
     def test_adoption(self):
         r = S.adoption_table()
-        want = {(0.01, 0.30): (11.18, 12922, 14, 0.565), (0.05, 0.30): (5.95, 16696, 9, 0.904),
+        want = {(0.01, 0.30): (11.18, 12922, 14, 0.565), (0.05, 0.30): (5.94, 16696, 9, 0.904),
                 (0.05, 0.50): (4.52, 18003, 8, 0.985)}
         for k, (t50, v, pb, s12) in want.items():
             close(self, r[k]["t50"], t50, 2)

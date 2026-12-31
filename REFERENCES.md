@@ -286,7 +286,7 @@ Tệp được sinh tự động từ thư mục `bib/` của kho sách bằng `
 ### Chương 18. Học không giám sát / Chapter 18. Unsupervised Learning
 
 1. S. Lloyd. 1982. *Least Squares Quantization in PCM*. IEEE Transactions on Information Theory, volume 28, number 2, pages 129-137. <https://doi.org/10.1109/TIT.1982.1056489>
-2. David Arthur and Sergei Vassilvitskii. 2007. *k-means++: The Advantages of Careful Seeding*. Symposium on Discrete Algorithms (SODA 2007), pages 1027-1035. <https://doi.org/10.5555/1283383.1283494>
+2. David Arthur and Sergei Vassilvitskii. 2007. *k-means++: The Advantages of Careful Seeding*. Symposium on Discrete Algorithms (SODA 2007), pages 1027-1035. <https://theory.stanford.edu/~sergei/papers/kMeansPP-soda.pdf> Accessed 2026-12-31.
 3. Jr., Joe H. Ward. 1963. *Hierarchical Grouping to Optimize an Objective Function*. Journal of the American Statistical Association, volume 58, number 301, pages 236-244. <https://doi.org/10.1080/01621459.1963.10500845>
 4. Martin Ester, Hans-Peter Kriegel, Jörg Sander, and Xiaowei Xu. 1996. *A Density-Based Algorithm for Discovering Clusters in Large Spatial Databases with Noise*. Proceedings of the Second International Conference on Knowledge Discovery and Data Mining (KDD-96), pages 226-231, AAAI Press. <https://cdn.aaai.org/KDD/1996/KDD96-037.pdf>
 5. Peter J. Rousseeuw. 1987. *Silhouettes: A Graphical Aid to the Interpretation and Validation of Cluster Analysis*. Journal of Computational and Applied Mathematics, volume 20, pages 53-65. <https://doi.org/10.1016/0377-0427(87)90125-7>
@@ -1088,7 +1088,7 @@ Tệp được sinh tự động từ thư mục `bib/` của kho sách bằng `
 8. Ron Kohavi, Diane Tang, and Ya Xu. 2020. *Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing*. Cambridge University Press. <https://doi.org/10.1017/9781108653985>
 9. Shakked Noy and Whitney Zhang. 2023. *Experimental Evidence on the Productivity Effects of Generative Artificial Intelligence*. Science, volume 381, number 6654, pages 187-192. <https://doi.org/10.1126/science.adh2586> Accessed 2026-11-07.
 10. Sida Peng, Eirini Kalliamvakou, Peter Cihon, and Mert Demirer. 2023. *The Impact of AI on Developer Productivity: Evidence from GitHub Copilot*. arXiv:2302.06590 Accessed 2026-11-07.
-11. Zillow Group. 2021. *Zillow Group Reports Third-Quarter 2021 Financial Results & Shares Plan to Wind Down Zillow Offers Operations*. <https://investors.zillowgroup.com/news-and-events/news/news-details/2021/Zillow-Group-Reports-Third-Quarter-2021-Financial-Results-Shares-Plan-to-Wind-Down-Zillow-Offers-Operations/default.aspx> Accessed 2026-11-07.
+11. Zillow Group. 2021. *Zillow Group Reports Third-Quarter 2021 Financial Results & Shares Plan to Wind Down Zillow Offers Operations*. <https://investors.zillowgroup.com/news-and-events/news/news-details/2021/Zillow-Group-Reports-Third-Quarter-2021-Financial-Results--Shares-Plan-to-Wind-Down-Zillow-Offers-Operations/default.aspx> Accessed 2026-11-07.
 
 ### Chương 62. Dự án tổng hợp / Chapter 62. Capstone Project
 
@@ -1196,7 +1196,7 @@ Chương này không trích dẫn tài liệu nào. / This chapter cites no sour
 - Daniel W. Apley and Jingyu Zhu. 2020. *Visualizing the Effects of Predictor Variables in Black Box Supervised Learning Models*. Journal of the Royal Statistical Society: Series B (Statistical Methodology), volume 82, number 4, pages 1059-1086. <https://doi.org/10.1111/rssb.12377> arXiv:1612.08468
 - Martin Arjovsky, Soumith Chintala, and Léon Bottou. 2017. *Wasserstein Generative Adversarial Networks*. Proceedings of the 34th International Conference on Machine Learning, volume 70, pages 214-223. arXiv:1701.07875
 - Michael Armbrust, Ali Ghodsi, Reynold Xin, and Matei Zaharia. 2021. *Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics*. 11th Annual Conference on Innovative Data Systems Research (CIDR '21). <https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf>
-- David Arthur and Sergei Vassilvitskii. 2007. *k-means++: The Advantages of Careful Seeding*. Symposium on Discrete Algorithms (SODA 2007), pages 1027-1035. <https://doi.org/10.5555/1283383.1283494>
+- David Arthur and Sergei Vassilvitskii. 2007. *k-means++: The Advantages of Careful Seeding*. Symposium on Discrete Algorithms (SODA 2007), pages 1027-1035. <https://theory.stanford.edu/~sergei/papers/kMeansPP-soda.pdf> Accessed 2026-12-31.
 - Ron Artstein and Massimo Poesio. 2008. *Inter-Coder Agreement for Computational Linguistics*. Computational Linguistics, volume 34, number 4, pages 555-596. <https://doi.org/10.1162/coli.07-034-R2>
 - Peter Auer, Nicolò Cesa-Bianchi, and Paul Fischer. 2002. *Finite-time Analysis of the Multiarmed Bandit Problem*. Machine Learning, volume 47, number 2-3, pages 235-256. <https://doi.org/10.1023/A:1013689704352>
 - Martin Aumüller, Erik Bernhardsson, and Alexander Faithfull. 2020. *ANN-Benchmarks: A Benchmarking Tool for Approximate Nearest Neighbor Algorithms*. Information Systems, volume 87, pages 101374. <https://doi.org/10.1016/j.is.2019.02.006> arXiv:1807.05614
@@ -1433,7 +1433,7 @@ Chương này không trích dẫn tài liệu nào. / This chapter cites no sour
 - Andreas Griewank and Andrea Walther. 2008. *Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation*. Edition 2, Society for Industrial and Applied Mathematics. <https://doi.org/10.1137/1.9780898717761>
 - Léo Grinsztajn, Edouard Oyallon, and Gaël Varoquaux. 2022. *Why Do Tree-Based Models Still Outperform Deep Learning on Typical Tabular Data?*. Advances in Neural Information Processing Systems, volume 35. <https://doi.org/10.52202/068431-0037> arXiv:2207.08815 Accessed 2026-11-01.
 - Object Management Group. *Decision Model and Notation (DMN)*. Version 1.6. <https://www.omg.org/spec/DMN> Accessed 2026-11-10.
-- Zillow Group. 2021. *Zillow Group Reports Third-Quarter 2021 Financial Results & Shares Plan to Wind Down Zillow Offers Operations*. <https://investors.zillowgroup.com/news-and-events/news/news-details/2021/Zillow-Group-Reports-Third-Quarter-2021-Financial-Results-Shares-Plan-to-Wind-Down-Zillow-Offers-Operations/default.aspx> Accessed 2026-11-07.
+- Zillow Group. 2021. *Zillow Group Reports Third-Quarter 2021 Financial Results & Shares Plan to Wind Down Zillow Offers Operations*. <https://investors.zillowgroup.com/news-and-events/news/news-details/2021/Zillow-Group-Reports-Third-Quarter-2021-Financial-Results--Shares-Plan-to-Wind-Down-Zillow-Offers-Operations/default.aspx> Accessed 2026-11-07.
 - Thomas R. Gruber. 1993. *A Translation Approach to Portable Ontology Specifications*. Knowledge Acquisition, volume 5, number 2, pages 199-220. <https://doi.org/10.1006/knac.1993.1008>
 - Tianyu Gu, Brendan Dolan-Gavitt, and Siddharth Garg. 2017. *BadNets: Identifying Vulnerabilities in the Machine Learning Model Supply Chain*. arXiv:1708.06733 Accessed 2026-11-07.
 - Chuan Guo, Geoff Pleiss, Yu Sun, and Kilian Q. Weinberger. 2017. *On Calibration of Modern Neural Networks*. Proceedings of the 34th International Conference on Machine Learning (ICML), volume 70, pages 1321-1330. arXiv:1706.04599

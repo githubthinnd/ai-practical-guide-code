@@ -66,7 +66,7 @@ ACTIVATIONS = {
 
 # ---------------------------------------------------------------- universal approximation, constructively
 def relu_interpolant(f, k: int):
-    """A one-hidden-layer ReLU network with k + 1 units that linearly interpolates f on [0, 1]
+    """A one-hidden-layer ReLU network with k units that linearly interpolates f on [0, 1]
     at the knots 0, 1/k, ..., 1. Returns the network as a function of x."""
     knots = [i / k for i in range(k + 1)]
     slopes = [(f(knots[i + 1]) - f(knots[i])) * k for i in range(k)]

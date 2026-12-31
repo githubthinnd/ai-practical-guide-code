@@ -644,7 +644,7 @@ class TestAIEngineeringApplied(Printed):
                    (it[0]["after"], "0.0018"), (it[1]["after"], "0.0024"), (it[2]["after"], "0.0057"),
                    (it[2]["before"], "0.0230"), (r["ticket"], "0.0135"), (r["random"], "0.0045")])
         self.assertEqual((r["tune_steps"], 3 * r["tune_steps"], r["train_steps"], 2 * r["train_steps"]), (512, 1536, 4096, 8192))
-        self.assertEqual(round(2 * r["train_steps"] / r["tune_steps"]), 16)
+        self.assertEqual(round(r["train_steps"] / r["tune_steps"]), 8)
         self.num(round(r["oneshot"], 4) - round(it[2]["after"], 4), "0.0008")
         r = M.model_optimization_a3()
         ch, hd = r["chapter"], r["hard"]

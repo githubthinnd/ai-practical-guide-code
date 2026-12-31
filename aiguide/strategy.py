@@ -124,7 +124,7 @@ def adoption_table(cases=((0.01, 0.30), (0.05, 0.30), (0.05, 0.50)), params=ASSI
     for p, q in cases:
         flows = assistant_flows(p, q, params)
         cum = np.cumsum(flows)
-        half = next(m for m in np.arange(0, 200, 0.01) if bass_adoption(m, p, q) >= 0.5)
+        half = np.log(2 + q / p) / (p + q)   # month at which bass_adoption reaches 0.5
         payback = next((m for m, v in enumerate(cum) if v > 0), None)
         out[(p, q)] = {"t50": float(half), "npv": npv(flows, params["rate"]), "payback": payback,
                        "share12": bass_adoption(12, p, q), "share36": bass_adoption(36, p, q)}
